@@ -1,0 +1,230 @@
+"""ЦПКиО: сервер тестирования. Только стандартная библиотека Python."""
+import csv, hashlib, hmac, io, json, os, secrets, sqlite3, time
+from contextlib import contextmanager
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).parent
+BANK = json.loads((ROOT / 'bank.json').read_text())
+QUESTIONS = {q['id']: q for q in BANK['questions']}
+DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
+LIMITS = {}
+
+@contextmanager
+def db():
+    conn = sqlite3.connect(DB_PATH, timeout=20)
+    conn.row_factory = sqlite3.Row
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+def initialize():
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    with db() as c:
+        c.executescript('''
+        PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, role TEXT, expires INTEGER, csrf TEXT);
+        CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, session TEXT, employee TEXT,
+          started INTEGER, finished INTEGER, version TEXT, questions TEXT, answers TEXT,
+          reviews TEXT NOT NULL DEFAULT '{}');
+        CREATE TABLE IF NOT EXISTS audit(at INTEGER, attempt TEXT, question INTEGER, score INTEGER, note TEXT);
+        ''')
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+def ticket():
+    # 6 закрытых: подготовка, пассажиры, ветер, рост, загрузка, управление.
+    closed = [secrets.choice(g) for g in ([4,5,6], [7,8,9,15,16,17], [11], [12], [14], [3,10,18,19,20])]
+    # 4 ситуационных: допуск, погода, эвакуация и организация работы.
+    opened = [secrets.choice([25,28]), secrets.choice([26,27]), 29, secrets.choice([21,22,23,24,30])]
+    return closed + opened
+
+def public_question(q):
+    return {k: q[k] for k in ('id','question','options')}
+
+def summary(a):
+    qs = json.loads(a['questions']); answers = json.loads(a['answers']); reviews = json.loads(a['reviews'])
+    correct = evaluated = pending = 0
+    for q in qs:
+        if q['options']:
+            evaluated += 1; correct += answers.get(str(q['id'])) == q['answer']
+        elif str(q['id']) in reviews:
+            evaluated += 1; correct += reviews[str(q['id'])]['score']
+        else:
+            pending += 1
+    return dict(correct=correct,evaluated=evaluated,pending=pending,total=len(qs),
+                percent=round(correct/evaluated*100) if evaluated else None)
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'CPKIO'
+    def log_message(self, *_):
+        pass # Не записывать ответы, имена и токены в HTTP-логи.
+
+    def send(self, data, status=200, content_type='application/json; charset=utf-8', cookie=None):
+        raw = json.dumps(data,ensure_ascii=False).encode() if content_type.startswith('application/json') else data
+        self.send_response(status)
+        for k,v in {'Content-Type':content_type,'Content-Length':str(len(raw)),'Cache-Control':'no-store',
+                    'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+                    'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}.items():
+            self.send_header(k,v)
+        if cookie: self.send_header('Set-Cookie',cookie)
+        self.end_headers(); self.wfile.write(raw)
+
+    def session(self):
+        try:
+            jar=SimpleCookie(self.headers.get('Cookie','')); token=jar['session'].value
+        except (KeyError,ValueError): return None
+        with db() as c:
+            s=c.execute('SELECT * FROM sessions WHERE token=? AND expires>?',(digest(token),int(time.time()))).fetchone()
+        return dict(s) if s else None
+
+    def require(self, admin=False, mutation=False):
+        s=self.session()
+        if not s: raise PermissionError('Требуется вход')
+        if admin and s['role']!='admin': raise PermissionError('Нет доступа')
+        if mutation and not hmac.compare_digest(self.headers.get('X-CSRF-Token',''),s['csrf']):
+            raise PermissionError('Обновите страницу и повторите действие')
+        return s
+
+    def do_GET(self):
+        try: self.get()
+        except PermissionError as e: self.send({'error':str(e)},403)
+        except (ValueError,KeyError): self.send({'error':'Запись не найдена'},404)
+        except Exception: self.send({'error':'Не удалось обработать запрос'},500)
+
+    def get(self):
+        path=urlsplit(self.path).path
+        if path=='/health':
+            with db() as c: c.execute('SELECT 1').fetchone()
+            return self.send({'ok':True,'bank':BANK['version']})
+        if path in ('/','/admin','/style.css','/app.js'):
+            name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
+            mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8'}[name.rsplit('.',1)[1]]
+            return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
+        if path=='/api/me':
+            s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf']} if s else {'role':None})
+        if path=='/api/current':
+            s=self.require()
+            with db() as c: a=c.execute('SELECT * FROM attempts WHERE session=? ORDER BY started DESC LIMIT 1',(s['token'],)).fetchone()
+            return self.send(self.attempt_view(a) if a else None)
+        if path=='/api/admin/attempts':
+            self.require(True)
+            with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC LIMIT 1000').fetchall()
+            return self.send([dict(id=a['id'],employee=a['employee'],started=a['started'],finished=a['finished'],version=a['version'],**(summary(a) if a['finished'] else {})) for a in rows])
+        if path.startswith('/api/admin/attempt/'):
+            self.require(True); aid=path.rsplit('/',1)[1]
+            with db() as c: a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+            if not a: raise KeyError()
+            return self.send(dict(id=a['id'],employee=a['employee'],finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**summary(a)))
+        if path=='/api/admin/export':
+            self.require(True)
+            with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC').fetchall()
+            out=io.StringIO(); w=csv.writer(out,delimiter=';');w.writerow(['Попытка','Сотрудник','Начало UTC','Завершена UTC','Версия','Правильно','Оценено','Ручная проверка','Процент оценённых'])
+            def safe(v):
+                s=str(v or '');return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
+            for a in rows:
+                z=summary(a) if a['finished'] else {}
+                w.writerow([safe(a['id']),safe(a['employee']),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['started'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['finished'])) if a['finished'] else '',a['version'],z.get('correct',''),z.get('evaluated',''),z.get('pending',''),z.get('percent','')])
+            return self.send(('\ufeff'+out.getvalue()).encode(),content_type='text/csv; charset=utf-8')
+        self.send({'error':'Не найдено'},404)
+
+    def attempt_view(self,a):
+        qs=json.loads(a['questions']); answers=json.loads(a['answers'])
+        result=dict(id=a['id'],employee=a['employee'],version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs))
+        if a['finished']:
+            reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id']))) for q in qs]
+        else:
+            result['question']=public_question(qs[len(answers)])
+        return result
+
+    def do_POST(self):
+        try:
+            if self.headers.get('Origin'):
+                if urlsplit(self.headers['Origin']).netloc!=self.headers.get('Host'): raise PermissionError('Запрос отклонён')
+            n=int(self.headers.get('Content-Length','0'))
+            if n>16000: raise ValueError('Слишком большой запрос')
+            payload=json.loads(self.rfile.read(n) or b'{}')
+            if not isinstance(payload,dict): raise ValueError('Некорректный запрос')
+            self.post(payload)
+        except PermissionError as e: self.send({'error':str(e)},403)
+        except (ValueError,KeyError,TypeError,IndexError) as e: self.send({'error':str(e) or 'Некорректный запрос'},400)
+        except Exception: self.send({'error':'Не удалось сохранить. Повторите запрос.'},500)
+
+    def post(self,p):
+        path=urlsplit(self.path).path
+        if path=='/api/login':
+            role=p.get('role');env={'admin':'ADMIN_PASSWORD','employee':'EMPLOYEE_ACCESS_CODE'}.get(role)
+            if not env: raise ValueError('Выберите роль')
+            now=time.time();key=(self.client_address[0],role)
+            if len(LIMITS)>10000: LIMITS.clear()
+            hits,until=LIMITS.get(key,(0,now+600))
+            if now>until: hits,until=0,now+600
+            if hits>=10: return self.send({'error':'Слишком много попыток. Повторите через 10 минут.'},429)
+            LIMITS[key]=(hits+1,until)
+            expected=os.environ.get(env,''); given=p.get('password','')
+            if not isinstance(given,str) or not expected or not hmac.compare_digest(given.encode(),expected.encode()): raise PermissionError('Неверный код доступа')
+            token=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(24)
+            with db() as c:
+                c.execute('DELETE FROM sessions WHERE expires<?',(int(now),))
+                c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(token),role,int(now)+43200,csrf))
+            secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
+            return self.send({'role':role,'csrf':csrf},cookie=f'session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}')
+        s=self.require(mutation=True)
+        if path=='/api/logout':
+            with db() as c: c.execute('DELETE FROM sessions WHERE token=?',(s['token'],))
+            return self.send({'ok':True},cookie='session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+        if path=='/api/start':
+            if s['role']!='employee': raise PermissionError('Войдите как сотрудник')
+            name=p.get('employee','')
+            if not isinstance(name,str) or not 2<=len(name.strip())<=100: raise ValueError('Укажите имя или табельный номер: 2–100 символов')
+            qs=[QUESTIONS[i] for i in ticket()]
+            aid=secrets.token_urlsafe(16)
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
+                if existing:return self.send(self.attempt_view(existing))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers) VALUES(?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),BANK['version'],json.dumps(qs,ensure_ascii=False),'{}'))
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+            return self.send(self.attempt_view(a))
+        if path=='/api/answer':
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                a=c.execute('SELECT * FROM attempts WHERE id=? AND session=?',(p.get('attempt'),s['token'])).fetchone()
+                if not a:raise PermissionError('Попытка недоступна')
+                if a['finished']:raise ValueError('Попытка уже завершена')
+                qs=json.loads(a['questions']);ans=json.loads(a['answers']);q=qs[len(ans)]
+                if p.get('question')!=q['id']: raise ValueError('Вопрос уже обработан. Обновите страницу.')
+                answer=p.get('answer')
+                if not isinstance(answer,str) or not answer.strip() or len(answer)>4000:raise ValueError('Введите ответ длиной до 4000 символов')
+                if q['options'] and answer not in [o['id'] for o in q['options']]:raise ValueError('Выберите вариант ответа')
+                ans[str(q['id'])]=answer.strip();finished=int(time.time()) if len(ans)==len(qs) else None
+                c.execute('UPDATE attempts SET answers=?,finished=? WHERE id=?',(json.dumps(ans,ensure_ascii=False),finished,a['id']))
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(a['id'],)).fetchone()
+            return self.send(self.attempt_view(a))
+        if path=='/api/admin/review':
+            if s['role']!='admin':raise PermissionError('Нет доступа')
+            if type(p.get('score')) is not int or p['score'] not in (0,1):raise ValueError('Балл должен быть 0 или 1')
+            note=p.get('note','')
+            if not isinstance(note,str) or not note.strip() or len(note)>2000:raise ValueError('Добавьте обоснование оценки до 2000 символов')
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(p.get('attempt'),)).fetchone()
+                if not a or not a['finished']:raise ValueError('Попытка не завершена')
+                q=next((q for q in json.loads(a['questions']) if q['id']==p.get('question')),None)
+                if not q or q['options']:raise ValueError('Оцениваются только ситуационные вопросы')
+                reviews=json.loads(a['reviews']);reviews[str(q['id'])]=dict(score=p['score'],note=note.strip(),at=int(time.time()))
+                c.execute('UPDATE attempts SET reviews=? WHERE id=?',(json.dumps(reviews,ensure_ascii=False),a['id']))
+                c.execute('INSERT INTO audit VALUES(?,?,?,?,?)',(int(time.time()),a['id'],q['id'],p['score'],note.strip()))
+            return self.send({'ok':True})
+        self.send({'error':'Не найдено'},404)
+
+if __name__=='__main__':
+    if not all(os.environ.get(k) for k in ('ADMIN_PASSWORD','EMPLOYEE_ACCESS_CODE')):
+        raise SystemExit('Задайте ADMIN_PASSWORD и EMPLOYEE_ACCESS_CODE в окружении сервиса')
+    initialize()
+    ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
