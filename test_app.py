@@ -67,4 +67,51 @@ class TestingSite(unittest.TestCase):
             self.assertEqual(sum(bool(app.QUESTIONS[i]['options']) for i in ids),6)
             self.assertIn(29,ids)
 
+    def test_coaster_separation_and_user_edits(self):
+        questions={q['id']:q for q in app.COASTER['questions']}
+        self.assertEqual(len(questions),28)
+        self.assertNotIn(2,questions);self.assertNotIn(19,questions)
+        self.assertIn('вызвать главного механика',questions[28]['criteria'])
+        self.assertIn('300 кг',questions[3]['options'][0]['text'])
+        for _ in range(100):
+            ids=app.ticket('russian-coaster');self.assertEqual(len(set(ids)),10)
+            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+            self.assertIn(3,ids)
+        employee=self.login()
+        status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
+        self.assertEqual(len(modules),2);self.assertNotIn('answer',str(modules))
+        self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
+        status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
+        self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
+        aid=current['id']
+        # Нельзя заменить банк посреди незавершённой попытки.
+        resumed=self.request('/api/start',dict(employee='Горки тест',attraction='seventh-heaven'),employee)[1]
+        self.assertEqual(resumed['id'],aid);self.assertEqual(resumed['attraction'],'russian-coaster')
+        for _ in range(10):
+            q=current['question'];answer=questions[q['id']]['answer'] if q['options'] else 'Практический ответ'
+            status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)
+            self.assertEqual(status,200)
+        self.assertEqual((current['correct'],current['pending']),(6,4))
+        self.assertEqual(current['version'],app.COASTER['version'])
+        with app.db() as c:
+            a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+        self.assertEqual(json.loads(a['questions'])[0]['question'],questions[1]['question'])
+
+    def test_legacy_migration_preserves_snapshot(self):
+        import sqlite3
+        previous=app.DB_PATH
+        try:
+            app.DB_PATH=self.tmp.name+'/legacy.db'
+            with sqlite3.connect(app.DB_PATH) as c:
+                c.execute('CREATE TABLE attempts(id TEXT PRIMARY KEY,session TEXT,employee TEXT,started INTEGER,finished INTEGER,version TEXT,questions TEXT,answers TEXT,reviews TEXT)')
+                c.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?)',('old','old-session','Старая попытка',1,2,'original-version','[{"id":1,"question":"original"}]','{"1":"Б"}','{}'))
+            app.initialize();app.initialize()
+            with app.db() as c:a=c.execute('SELECT * FROM attempts WHERE id=?',('old',)).fetchone()
+            self.assertEqual(a['attraction'],'seventh-heaven')
+            self.assertEqual(a['version'],'original-version')
+            self.assertEqual(json.loads(a['questions'])[0]['question'],'original')
+            self.assertEqual(json.loads(a['answers']),{'1':'Б'})
+        finally:app.DB_PATH=previous
+
 if __name__=='__main__': unittest.main()
+

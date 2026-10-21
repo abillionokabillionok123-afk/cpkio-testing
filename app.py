@@ -9,6 +9,11 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).parent
 BANK = json.loads((ROOT / 'bank.json').read_text())
 QUESTIONS = {q['id']: q for q in BANK['questions']}
+COASTER = json.loads((ROOT / 'coaster.json').read_text())
+MODULES = {
+    'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
+    'russian-coaster': dict(name='Русские горки', bank=COASTER),
+}
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
 
@@ -33,11 +38,18 @@ def initialize():
           reviews TEXT NOT NULL DEFAULT '{}');
         CREATE TABLE IF NOT EXISTS audit(at INTEGER, attempt TEXT, question INTEGER, score INTEGER, note TEXT);
         ''')
+        columns={row['name'] for row in c.execute('PRAGMA table_info(attempts)')}
+        if 'attraction' not in columns:
+            c.execute("ALTER TABLE attempts ADD COLUMN attraction TEXT NOT NULL DEFAULT 'seventh-heaven'")
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
-def ticket():
+def ticket(attraction='seventh-heaven'):
+    if attraction=='russian-coaster':
+        groups=([1],[3],[4,5,6,7],[8,9,10,11,16,17,20],[12,13,14],[15,18],
+                [21,22,23],[24,25],[26,27],[28,29,30])
+        return [secrets.choice(g) for g in groups]
     # 6 закрытых: подготовка, пассажиры, ветер, рост, загрузка, управление.
     closed = [secrets.choice(g) for g in ([4,5,6], [7,8,9,15,16,17], [11], [12], [14], [3,10,18,19,20])]
     # 4 ситуационных: допуск, погода, эвакуация и организация работы.
@@ -101,7 +113,9 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if path=='/health':
             with db() as c: c.execute('SELECT 1').fetchone()
-            return self.send({'ok':True,'bank':BANK['version']})
+            return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
+        if path=='/api/modules':
+            return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions'])) for k,m in MODULES.items()])
         if path in ('/','/admin','/style.css','/app.js'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8'}[name.rsplit('.',1)[1]]
@@ -115,27 +129,27 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/admin/attempts':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC LIMIT 1000').fetchall()
-            return self.send([dict(id=a['id'],employee=a['employee'],started=a['started'],finished=a['finished'],version=a['version'],**(summary(a) if a['finished'] else {})) for a in rows])
+            return self.send([dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),started=a['started'],finished=a['finished'],version=a['version'],**(summary(a) if a['finished'] else {})) for a in rows])
         if path.startswith('/api/admin/attempt/'):
             self.require(True); aid=path.rsplit('/',1)[1]
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             if not a: raise KeyError()
-            return self.send(dict(id=a['id'],employee=a['employee'],finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**summary(a)))
+            return self.send(dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**summary(a)))
         if path=='/api/admin/export':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC').fetchall()
-            out=io.StringIO(); w=csv.writer(out,delimiter=';');w.writerow(['Попытка','Сотрудник','Начало UTC','Завершена UTC','Версия','Правильно','Оценено','Ручная проверка','Процент оценённых'])
+            out=io.StringIO(); w=csv.writer(out,delimiter=';');w.writerow(['Попытка','Сотрудник','Аттракцион','Начало UTC','Завершена UTC','Версия','Правильно','Оценено','Ручная проверка','Процент оценённых'])
             def safe(v):
                 s=str(v or '');return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
             for a in rows:
                 z=summary(a) if a['finished'] else {}
-                w.writerow([safe(a['id']),safe(a['employee']),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['started'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['finished'])) if a['finished'] else '',a['version'],z.get('correct',''),z.get('evaluated',''),z.get('pending',''),z.get('percent','')])
+                w.writerow([safe(a['id']),safe(a['employee']),safe(MODULES.get(a['attraction'],{}).get('name',a['attraction'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['started'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['finished'])) if a['finished'] else '',a['version'],z.get('correct',''),z.get('evaluated',''),z.get('pending',''),z.get('percent','')])
             return self.send(('\ufeff'+out.getvalue()).encode(),content_type='text/csv; charset=utf-8')
         self.send({'error':'Не найдено'},404)
 
     def attempt_view(self,a):
         qs=json.loads(a['questions']); answers=json.loads(a['answers'])
-        result=dict(id=a['id'],employee=a['employee'],version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs))
+        result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs))
         if a['finished']:
             reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id']))) for q in qs]
         else:
@@ -182,13 +196,17 @@ class Handler(BaseHTTPRequestHandler):
             if s['role']!='employee': raise PermissionError('Войдите как сотрудник')
             name=p.get('employee','')
             if not isinstance(name,str) or not 2<=len(name.strip())<=100: raise ValueError('Укажите имя или табельный номер: 2–100 символов')
-            qs=[QUESTIONS[i] for i in ticket()]
+            attraction=p.get('attraction','seventh-heaven')
+            if not isinstance(attraction,str) or attraction not in MODULES:raise ValueError('Выберите аттракцион из списка')
+            module=MODULES[attraction]
+            questions={q['id']:q for q in module['bank']['questions']}
+            qs=[questions[i] for i in ticket(attraction)]
             aid=secrets.token_urlsafe(16)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers) VALUES(?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),BANK['version'],json.dumps(qs,ensure_ascii=False),'{}'))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction) VALUES(?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),module['bank']['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':
@@ -228,3 +246,4 @@ if __name__=='__main__':
         raise SystemExit('Задайте ADMIN_PASSWORD и EMPLOYEE_ACCESS_CODE в окружении сервиса')
     initialize()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
