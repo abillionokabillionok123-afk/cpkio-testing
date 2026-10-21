@@ -26,7 +26,7 @@ class TestingSite(unittest.TestCase):
 
     def login(self,role='employee'):
         password='test-admin-password' if role=='admin' else 'test-employee-code'
-        status,data,cookie=self.request('/api/login',dict(role=role,password=password));self.assertEqual(status,200)
+        status,data,cookie=self.request('/api/login',dict(role=role,password=password) if role=='admin' else dict(role=role,employee='Иванов Иван Иванович',position='operator'));self.assertEqual(status,200)
         self.assertIn('HttpOnly',cookie);self.assertIn('SameSite=Strict',cookie)
         return dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
 
@@ -133,5 +133,53 @@ class TestingSite(unittest.TestCase):
         self.assertEqual((current['correct'],current['pending']),(6,4))
         self.assertEqual(current['version'],app.MILL['version'])
 
-if __name__=='__main__': unittest.main()
 
+
+    def test_passwordless_positions_and_admin_password(self):
+        self.assertEqual(self.request('/api/login',dict(role='admin'))[0],403)
+        self.assertEqual(self.request('/api/login',dict(role='employee',employee=' ',position='operator'))[0],400)
+        self.assertEqual(self.request('/api/login',dict(role='employee',employee='Иванов Иван',position='admin'))[0],400)
+        for position in ('operator','mechanic','electrician'):
+            status,data,cookie=self.request('/api/login',dict(role='employee',employee='Иванов Иван Иванович',position=position))
+            self.assertEqual(status,200);self.assertEqual(data['position'],position)
+            session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
+            self.assertEqual(self.request('/api/admin/attempts',session=session)[0],403)
+            status,current,_=self.request('/api/start',dict(employee='Подмена',position='operator'),session)
+            self.assertEqual(status,200 if position=='operator' else 400)
+            if position=='operator':
+                self.assertEqual(current['employee'],'Иванов Иван Иванович')
+                self.assertEqual(current['position'],'operator')
+
+    def test_timer_survives_reload_and_expiry(self):
+        employee=self.login();admin=self.login('admin')
+        status,current,_=self.request('/api/start',{},employee);self.assertEqual(status,200)
+        aid=current['id'];deadline=current['deadline'];self.assertTrue(599<=current['remaining']<=600)
+        resumed=self.request('/api/start',dict(deadline=deadline+600),employee)[1]
+        self.assertEqual(resumed['deadline'],deadline);self.assertEqual(resumed['id'],aid)
+        self.assertEqual(self.request('/api/current',session=employee)[1]['deadline'],deadline)
+        q=current['question'];answer=app.QUESTIONS[q['id']]['answer']
+        current=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)[1]
+        import time
+        expired=int(time.time())-1
+        with app.db() as c:c.execute('UPDATE attempts SET started=?,deadline=? WHERE id=?',(expired-600,expired,aid))
+        q=current['question']
+        status,late,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=app.QUESTIONS[q['id']]['answer']),employee)
+        self.assertEqual(status,200);self.assertTrue(late['finished']);self.assertTrue(late['timed_out'])
+        self.assertEqual((late['answered'],late['correct'],late['pending'],late['evaluated'],late['duration']),(1,1,0,10,600))
+        with app.db() as c:
+            a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+            self.assertEqual(a['finished'],expired);self.assertEqual(len(json.loads(a['answers'])),1)
+            opened=next(q for q in json.loads(a['questions']) if not q['options'])
+        self.assertEqual(self.request('/api/admin/review',dict(attempt=aid,question=opened['id'],score=1,note='Нельзя начислить балл без ответа'),admin)[0],400)
+        # Отправленный свободный ответ ждёт проверки; пропущенные получают 0.
+        snapshot=[dict(id=1,options=[],answer=None),dict(id=2,options=[],answer=None)]
+        z=app.summary(dict(questions=json.dumps(snapshot),answers=json.dumps({'1':'Отправлен'}),reviews='{}'))
+        self.assertEqual((z['pending'],z['evaluated'],z['correct']),(1,1,0))
+        # Чтение руководителем также завершает попытку, даже если вкладка сотрудника закрыта.
+        another=self.request('/api/start',dict(attraction='mill'),employee)[1]
+        self.assertNotEqual(another['id'],aid);self.assertEqual(another['remaining'],600)
+        with app.db() as c:c.execute('UPDATE attempts SET deadline=? WHERE id=?',(expired,another['id']))
+        rows=self.request('/api/admin/attempts',session=admin)[1]
+        self.assertTrue(next(a for a in rows if a['id']==another['id'])['timed_out'])
+
+if __name__=='__main__': unittest.main()

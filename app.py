@@ -18,6 +18,8 @@ MODULES = {
 }
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
+POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик'}
+TEST_SECONDS = 600
 
 @contextmanager
 def db():
@@ -43,6 +45,21 @@ def initialize():
         columns={row['name'] for row in c.execute('PRAGMA table_info(attempts)')}
         if 'attraction' not in columns:
             c.execute("ALTER TABLE attempts ADD COLUMN attraction TEXT NOT NULL DEFAULT 'seventh-heaven'")
+
+        for table, fields in {'sessions': [('employee',"TEXT NOT NULL DEFAULT ''"),('position',"TEXT NOT NULL DEFAULT 'operator'")],
+                              'attempts': [('position',"TEXT NOT NULL DEFAULT 'operator'"),('deadline','INTEGER'),('timed_out','INTEGER NOT NULL DEFAULT 0')]}.items():
+            known={row['name'] for row in c.execute('PRAGMA table_info('+table+')')}
+            for name, definition in fields:
+                if name not in known:c.execute('ALTER TABLE '+table+' ADD COLUMN '+name+' '+definition)
+
+def expire(c):
+    c.execute('UPDATE attempts SET finished=deadline,timed_out=1 WHERE finished IS NULL AND deadline IS NOT NULL AND deadline<=?',(int(time.time()),))
+
+def timing(a):
+    return dict(position=a['position'],position_name=POSITIONS.get(a['position'],a['position']),
+                timed_out=bool(a['timed_out']),deadline=a['deadline'],
+                remaining=max(0,a['deadline']-int(time.time())) if a['deadline'] else None,
+                duration=(a['finished'] or int(time.time()))-a['started'])
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
@@ -73,8 +90,10 @@ def summary(a):
             evaluated += 1; correct += answers.get(str(q['id'])) == q['answer']
         elif str(q['id']) in reviews:
             evaluated += 1; correct += reviews[str(q['id'])]['score']
-        else:
+        elif str(q['id']) in answers:
             pending += 1
+        else:
+            evaluated += 1
     return dict(correct=correct,evaluated=evaluated,pending=pending,total=len(qs),
                 percent=round(correct/evaluated*100) if evaluated else None)
 
@@ -117,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def get(self):
         path=urlsplit(self.path).path
+        if path.startswith('/api/'):
+            with db() as c:expire(c)
         if path=='/health':
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
@@ -127,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
         if path=='/api/me':
-            s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf']} if s else {'role':None})
+            s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})
         if path=='/api/current':
             s=self.require()
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE session=? ORDER BY started DESC LIMIT 1',(s['token'],)).fetchone()
@@ -135,27 +156,27 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/admin/attempts':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC LIMIT 1000').fetchall()
-            return self.send([dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),started=a['started'],finished=a['finished'],version=a['version'],**(summary(a) if a['finished'] else {})) for a in rows])
+            return self.send([dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),started=a['started'],finished=a['finished'],version=a['version'],**timing(a),**(summary(a) if a['finished'] else {})) for a in rows])
         if path.startswith('/api/admin/attempt/'):
             self.require(True); aid=path.rsplit('/',1)[1]
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             if not a: raise KeyError()
-            return self.send(dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**summary(a)))
+            return self.send(dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**timing(a),**summary(a)))
         if path=='/api/admin/export':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC').fetchall()
-            out=io.StringIO(); w=csv.writer(out,delimiter=';');w.writerow(['Попытка','Сотрудник','Аттракцион','Начало UTC','Завершена UTC','Версия','Правильно','Оценено','Ручная проверка','Процент оценённых'])
+            out=io.StringIO(); w=csv.writer(out,delimiter=';');w.writerow(['Попытка','Сотрудник','Аттракцион','Начало UTC','Завершена UTC','Версия','Правильно','Оценено','Ручная проверка','Процент оценённых','Должность','Время, сек','Лимит истёк'])
             def safe(v):
                 s=str(v or '');return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
             for a in rows:
                 z=summary(a) if a['finished'] else {}
-                w.writerow([safe(a['id']),safe(a['employee']),safe(MODULES.get(a['attraction'],{}).get('name',a['attraction'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['started'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['finished'])) if a['finished'] else '',a['version'],z.get('correct',''),z.get('evaluated',''),z.get('pending',''),z.get('percent','')])
+                w.writerow([safe(a['id']),safe(a['employee']),safe(MODULES.get(a['attraction'],{}).get('name',a['attraction'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['started'])),time.strftime('%Y-%m-%d %H:%M',time.gmtime(a['finished'])) if a['finished'] else '',a['version'],z.get('correct',''),z.get('evaluated',''),z.get('pending',''),z.get('percent',''),safe(POSITIONS.get(a['position'],a['position'])),timing(a)['duration'],'Да' if a['timed_out'] else 'Нет'])
             return self.send(('\ufeff'+out.getvalue()).encode(),content_type='text/csv; charset=utf-8')
         self.send({'error':'Не найдено'},404)
 
     def attempt_view(self,a):
         qs=json.loads(a['questions']); answers=json.loads(a['answers'])
-        result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs))
+        result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs),**timing(a))
         if a['finished']:
             reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id']))) for q in qs]
         else:
@@ -177,31 +198,41 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self,p):
         path=urlsplit(self.path).path
+        if path.startswith('/api/'):
+            with db() as c:expire(c)
         if path=='/api/login':
-            role=p.get('role');env={'admin':'ADMIN_PASSWORD','employee':'EMPLOYEE_ACCESS_CODE'}.get(role)
-            if not env: raise ValueError('Выберите роль')
+            role=p.get('role');env='ADMIN_PASSWORD'
+            if role not in ('admin','employee'): raise ValueError('Выберите роль')
             now=time.time();key=(self.client_address[0],role)
             if len(LIMITS)>10000: LIMITS.clear()
             hits,until=LIMITS.get(key,(0,now+600))
             if now>until: hits,until=0,now+600
-            if hits>=10: return self.send({'error':'Слишком много попыток. Повторите через 10 минут.'},429)
+            if hits>=(10 if role=='admin' else 60): return self.send({'error':'Слишком много попыток. Повторите через 10 минут.'},429)
             LIMITS[key]=(hits+1,until)
-            expected=os.environ.get(env,''); given=p.get('password','')
-            if not isinstance(given,str) or not expected or not hmac.compare_digest(given.encode(),expected.encode()): raise PermissionError('Неверный код доступа')
+            name='';position='operator'
+            if role=='admin':
+                expected=os.environ.get(env,''); given=p.get('password','')
+                if not isinstance(given,str) or not expected or not hmac.compare_digest(given.encode(),expected.encode()): raise PermissionError('Неверный пароль')
+            else:
+                name=p.get('employee','');position=p.get('position')
+                if not isinstance(name,str) or not 2<=len(name.strip())<=100:raise ValueError('Укажите ФИО: 2–100 символов')
+                name=name.strip()
+                if position not in POSITIONS:raise ValueError('Выберите должность')
             token=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(24)
             with db() as c:
                 c.execute('DELETE FROM sessions WHERE expires<?',(int(now),))
-                c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(token),role,int(now)+43200,csrf))
+                c.execute('INSERT INTO sessions(token,role,expires,csrf,employee,position) VALUES(?,?,?,?,?,?)',(digest(token),role,int(now)+43200,csrf,name,position))
             secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
-            return self.send({'role':role,'csrf':csrf},cookie=f'session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}')
+            return self.send({'role':role,'csrf':csrf,'employee':name,'position':position},cookie=f'session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}')
         s=self.require(mutation=True)
         if path=='/api/logout':
             with db() as c: c.execute('DELETE FROM sessions WHERE token=?',(s['token'],))
             return self.send({'ok':True},cookie='session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
         if path=='/api/start':
             if s['role']!='employee': raise PermissionError('Войдите как сотрудник')
-            name=p.get('employee','')
-            if not isinstance(name,str) or not 2<=len(name.strip())<=100: raise ValueError('Укажите имя или табельный номер: 2–100 символов')
+            name=s['employee']
+            if not name:raise PermissionError('Введите ФИО заново')
+            if s['position']!='operator':raise ValueError('Тесты для этой должности готовятся')
             attraction=p.get('attraction','seventh-heaven')
             if not isinstance(attraction,str) or attraction not in MODULES:raise ValueError('Выберите аттракцион из списка')
             module=MODULES[attraction]
@@ -210,9 +241,10 @@ class Handler(BaseHTTPRequestHandler):
             aid=secrets.token_urlsafe(16)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
+                expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction) VALUES(?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),module['bank']['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),module['bank']['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+TEST_SECONDS))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':
@@ -220,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('BEGIN IMMEDIATE')
                 a=c.execute('SELECT * FROM attempts WHERE id=? AND session=?',(p.get('attempt'),s['token'])).fetchone()
                 if not a:raise PermissionError('Попытка недоступна')
+                expire(c)
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(a['id'],)).fetchone()
+                if a['timed_out']:return self.send(self.attempt_view(a))
                 if a['finished']:raise ValueError('Попытка уже завершена')
                 qs=json.loads(a['questions']);ans=json.loads(a['answers']);q=qs[len(ans)]
                 if p.get('question')!=q['id']: raise ValueError('Вопрос уже обработан. Обновите страницу.')
@@ -241,6 +276,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not a or not a['finished']:raise ValueError('Попытка не завершена')
                 q=next((q for q in json.loads(a['questions']) if q['id']==p.get('question')),None)
                 if not q or q['options']:raise ValueError('Оцениваются только ситуационные вопросы')
+                if str(q['id']) not in json.loads(a['answers']):raise ValueError('Ответ не был отправлен: 0 баллов')
                 reviews=json.loads(a['reviews']);reviews[str(q['id'])]=dict(score=p['score'],note=note.strip(),at=int(time.time()))
                 c.execute('UPDATE attempts SET reviews=? WHERE id=?',(json.dumps(reviews,ensure_ascii=False),a['id']))
                 c.execute('INSERT INTO audit VALUES(?,?,?,?,?)',(int(time.time()),a['id'],q['id'],p['score'],note.strip()))
@@ -248,8 +284,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send({'error':'Не найдено'},404)
 
 if __name__=='__main__':
-    if not all(os.environ.get(k) for k in ('ADMIN_PASSWORD','EMPLOYEE_ACCESS_CODE')):
-        raise SystemExit('Задайте ADMIN_PASSWORD и EMPLOYEE_ACCESS_CODE в окружении сервиса')
+    if not os.environ.get('ADMIN_PASSWORD'):
+        raise SystemExit('Задайте ADMIN_PASSWORD в окружении сервиса')
     initialize()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
 
