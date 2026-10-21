@@ -79,7 +79,7 @@ class TestingSite(unittest.TestCase):
             self.assertIn(3,ids)
         employee=self.login()
         status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-        self.assertEqual(len(modules),2);self.assertNotIn('answer',str(modules))
+        self.assertEqual(len(modules),3);self.assertNotIn('answer',str(modules))
         self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
         status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
@@ -112,6 +112,26 @@ class TestingSite(unittest.TestCase):
             self.assertEqual(json.loads(a['questions'])[0]['question'],'original')
             self.assertEqual(json.loads(a['answers']),{'1':'Б'})
         finally:app.DB_PATH=previous
+
+    def test_mill_flow_and_approved_key(self):
+        questions={q['id']:q for q in app.MILL['questions']}
+        self.assertEqual(len(questions),28)
+        self.assertNotIn(6,questions);self.assertNotIn(23,questions)
+        self.assertEqual(questions[17]['answer'],'Г')
+        self.assertIn('Вызов главного механика',questions[30]['criteria'])
+        for _ in range(100):
+            ids=app.ticket('mill');self.assertEqual(len(set(ids)),10)
+            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+        employee=self.login()
+        status,current,_=self.request('/api/start',dict(employee='Мельница тест',attraction='mill'),employee)
+        self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Мельница')
+        aid=current['id']
+        for _ in range(10):
+            q=current['question'];answer=questions[q['id']]['answer'] if q['options'] else 'Ответ для проверки'
+            status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)
+            self.assertEqual(status,200)
+        self.assertEqual((current['correct'],current['pending']),(6,4))
+        self.assertEqual(current['version'],app.MILL['version'])
 
 if __name__=='__main__': unittest.main()
 

@@ -10,9 +10,11 @@ ROOT = Path(__file__).parent
 BANK = json.loads((ROOT / 'bank.json').read_text())
 QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
+MILL = json.loads((ROOT / 'mill.json').read_text())
 MODULES = {
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
+    'mill': dict(name='Мельница', bank=MILL),
 }
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
@@ -46,6 +48,10 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 def ticket(attraction='seventh-heaven'):
+    if attraction=='mill':
+        groups=([1],[3],[4,5],[7,8,10],[13,14,15],[9,11,12,16,17,18,19,20],
+                [21,22],[24,27],[25,26,28],[29,30])
+        return [secrets.choice(g) for g in groups]
     if attraction=='russian-coaster':
         groups=([1],[3],[4,5,6,7],[8,9,10,11,16,17,20],[12,13,14],[15,18],
                 [21,22,23],[24,25],[26,27],[28,29,30])
