@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: cpkio-testing
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PORT
+        value: "8000"
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: DB_PATH
+        value: /data/cpkio.sqlite3
+    disk:
+      name: cpkio-results
+      mountPath: /data
+      sizeGB: 1
