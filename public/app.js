@@ -8,7 +8,7 @@ function showError(msg){const e=document.getElementById('error');e.textContent=m
 async function api(path,payload){const r=await fetch(path,{method:payload===undefined?'GET':'POST',headers:payload===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':auth.csrf||''},body:payload===undefined?undefined:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка соединения');return data;}
 async function action(fn,button){if(button)button.disabled=true;try{await fn();}catch(e){showError(e.message);}finally{if(button)button.disabled=false;}}
 function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.onclick=()=>action(()=>fn(b),b);return b;}
-function title(t,sub){stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
+function title(t,sub){document.body.classList.remove('home-background');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
  title('Выберите аттракцион',auth.employee+' · '+positions[auth.position]);
@@ -20,7 +20,7 @@ function chooseModule(){
  f.onsubmit=e=>{e.preventDefault();action(async()=>{attempt=await api('/api/start',{attraction:select.value});renderAttempt();},submit);};app.append(f);
 }
 function login(){
- stopTimer();const admin=location.pathname==='/admin';app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
+ stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
  intro.append(el('div','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
  const features=el('div',undefined,'feature-grid');for(const [a,b]of[['10','вопросов в билете'],['6 + 4','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
  const f=el('form',undefined,'card');f.append(el('span',admin?'Раздел руководителя':'Проверка знаний · 3 аттракциона','pill'),el('h2',admin?'Вход руководителя':'Начать проверку'),el('p',admin?'Войдите с паролем администратора.':'Вопросы выдаются по одному. Результат и разбор появятся после завершения.','muted'));
@@ -37,7 +37,7 @@ function login(){
  f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',admin?{role:'admin',password:pass.value}:{role:'employee',employee:name.value,position:position.value});document.getElementById('logout').hidden=false;if(admin)await dashboard();else{attempt=await api('/api/current');if(!attempt||attempt.finished)return chooseModule();renderAttempt();}},submit);};hero.append(intro,f);app.append(hero);
 }
 function renderAttempt(){
- stopTimer();if(attempt.finished)return result();app.innerHTML='';const wrap=el('section',undefined,'test-wrap');const top=el('div',undefined,'test-top');top.append(el('span',attempt.attraction_name+' · Проверка знаний'),el('span',`${attempt.answered+1} из ${attempt.total}`));const progress=el('div',undefined,'progress'),fill=el('span');fill.style.width=(attempt.answered/attempt.total*100)+'%';progress.append(fill);
+ document.body.classList.remove('home-background');stopTimer();if(attempt.finished)return result();app.innerHTML='';const wrap=el('section',undefined,'test-wrap');const top=el('div',undefined,'test-top');top.append(el('span',attempt.attraction_name+' · Проверка знаний'),el('span',`${attempt.answered+1} из ${attempt.total}`));const progress=el('div',undefined,'progress'),fill=el('span');fill.style.width=(attempt.answered/attempt.total*100)+'%';progress.append(fill);
  const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));let answerBox;
  if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;label.append(radio,el('b',o.id),el('span',o.text));card.append(label);}}
  else{const label=el('label','Ваши действия');label.htmlFor='free-answer';answerBox=el('textarea');answerBox.id='free-answer';answerBox.maxLength=4000;answerBox.required=true;answerBox.placeholder='Опишите действия своими словами…';card.append(label,answerBox,el('p','Ответ проверит руководитель по критериям банка вопросов.','fine'));}

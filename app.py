@@ -143,9 +143,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
             return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions'])) for k,m in MODULES.items()])
-        if path in ('/','/admin','/style.css','/app.js'):
+        if path in ('/','/admin','/style.css','/app.js','/park-background.jpg'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
-            mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8'}[name.rsplit('.',1)[1]]
+            mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})

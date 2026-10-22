@@ -2,3 +2,18 @@
 
 
 .test-timer{font-size:1.3rem;font-weight:700;padding:12px 18px;margin:12px 0;border-radius:12px;background:#e8f4ed;color:#164b35;font-variant-numeric:tabular-nums}.test-timer.urgent{background:#fff0e5;color:#a23e12}
+
+/* Photograph supplied by the park; kept as its original JPEG. */
+body.home-background{min-height:100vh;background:#153d35 url('/park-background.jpg') center center/cover no-repeat fixed;position:relative;isolation:isolate}
+body.home-background::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(5,26,27,.88),rgba(5,26,27,.57) 52%,rgba(5,26,27,.27))}
+.home-background header{color:#fff;border-color:#ffffff40}
+.home-background nav a,.home-background nav .quiet{color:#fff}
+.home-background main{padding-top:70px}
+.home-background .intro h1{color:#fff;text-shadow:0 2px 24px #0005}
+.home-background .intro .eyebrow{color:#bcebd5}
+.home-background .intro>p,.home-background .feature-grid span{color:#eef7f3}
+.home-background .feature-grid b{color:#bcebd5}
+.home-background .scene{display:none}
+.home-background .hero>.card{box-shadow:0 20px 70px #001a2340;border-color:#fff}
+.home-background footer{color:#eef7f3;border-color:#ffffff40}
+@media(max-width:700px){body.home-background{background-attachment:scroll;background-position:62% top}.home-background main{padding-top:28px}.home-background::before{background:linear-gradient(180deg,rgba(5,26,27,.86),rgba(5,26,27,.5))}}
