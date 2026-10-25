@@ -14,10 +14,16 @@ function chooseModule(){
  title('Выберите аттракцион',auth.employee+' · '+positions[auth.position]);
  if(auth.position!=='operator'){app.append(el('section','Тесты для механиков и электриков готовятся. Готовые банки вопросов доступны в блоке операторов-контролёров.','card'));return;}
  const f=el('form',undefined,'card');f.append(el('p','На каждый аттракцион — 10 минут: 6 тестовых вопросов и 4 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
- const label=el('label','Аттракцион');label.htmlFor='module';const select=el('select');select.id='module';select.required=true;
- for(const m of modules){const option=el('option',`${m.name} · ${m.questions} вопросов в банке`);option.value=m.id;select.append(option);}
- const submit=el('button','Начать тестирование →','full');submit.type='submit';f.append(label,select,submit);
- f.onsubmit=e=>{e.preventDefault();action(async()=>{attempt=await api('/api/start',{attraction:select.value});renderAttempt();},submit);};app.append(f);
+ const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор аттракциона');let selected=null;const choices=[];
+ const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
+ for(const [i,m] of modules.entries()){
+  const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
+  const icon=el('span',['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
+  choice.append(icon,el('strong',m.name),el('span','Оператор-контролёр','attraction-position'),el('span',`${m.questions} вопросов в банке · 10 минут`,'attraction-meta'));
+  choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
+ }
+ f.append(grid,submit);
+ f.onsubmit=e=>{e.preventDefault();if(!selected)return;action(async()=>{attempt=await api('/api/start',{attraction:selected});renderAttempt();},submit);};app.append(f);
 }
 function login(){
  stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
