@@ -25,7 +25,29 @@ function chooseModule(){
  f.append(grid,submit);
  f.onsubmit=e=>{e.preventDefault();if(!selected)return;action(async()=>{attempt=await api('/api/start',{attraction:selected});renderAttempt();},submit);};app.append(f);
 }
-function login(){
+function login(selectedPosition){
+ if(location.pathname==='/admin')return legacyLogin();
+ stopTimer();document.body.classList.add('home-background');app.replaceChildren();
+ const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
+ intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверим знания?'),el('p','Выберите свою должность, чтобы перейти к тестированию.','muted'));
+ const panel=el('section',undefined,'welcome-panel');
+ if(!selectedPosition){
+  panel.append(el('h2','Кем вы работаете?'));
+  const list=el('div',undefined,'position-list');
+  for(const [id,name]of Object.entries(positions)){
+   const b=button('',()=>login(id),'position-choice'),icon=el('span',{operator:'◎',mechanic:'⚙',electrician:'ϟ'}[id],'position-icon'),copy=el('span',undefined,'position-copy');
+   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',id==='operator'?'Доступно тестирование по 3 аттракционам':'Тестирование готовится','position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
+  }panel.append(list,el('p','Сотрудникам не нужен пароль.','fine'));
+ }else{
+  panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
+  const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
+  f.append(el('p',selectedPosition==='operator'?'10 вопросов · 10 минут на каждый аттракцион':'Тесты для этой должности готовятся.','fine'));
+  const submit=el('button',selectedPosition==='operator'?'Продолжить →':'Продолжить','full');submit.type='submit';f.append(submit,el('p','ФИО, должность и ответы сохраняются для проверки руководителем.','fine'));
+  f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position:selectedPosition});document.getElementById('logout').hidden=false;attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();},submit);};panel.append(f);
+ }
+ layout.append(intro,panel);app.append(layout);
+}
+function legacyLogin(){
  stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
  intro.append(el('div','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
  const features=el('div',undefined,'feature-grid');for(const [a,b]of[['10','вопросов в билете'],['6 + 4','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
