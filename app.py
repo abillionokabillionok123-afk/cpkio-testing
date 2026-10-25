@@ -16,6 +16,17 @@ MODULES = {
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
     'mill': dict(name='Мельница', bank=MILL),
 }
+TECHNICAL_BANKS = {position: json.loads((ROOT / ('seventh-' + position + '.json')).read_text())
+                   for position in ('mechanic', 'electrician')}
+
+def available_positions(attraction):
+    return ['operator', 'mechanic', 'electrician'] if attraction == 'seventh-heaven' else ['operator']
+
+def bank_for(attraction, position):
+    if position not in available_positions(attraction):
+        raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
+    return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BANKS[position]
+
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
 POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик'}
@@ -64,7 +75,13 @@ def timing(a):
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
-def ticket(attraction='seventh-heaven'):
+def ticket(attraction='seventh-heaven', position='operator'):
+    if position != 'operator':
+        bank = bank_for(attraction, position)
+        closed = [q['id'] for q in bank['questions'] if q['options']]
+        opened = [q['id'] for q in bank['questions'] if not q['options']]
+        rng = secrets.SystemRandom()
+        return rng.sample(closed, 6) + rng.sample(opened, 4)
     if attraction=='mill':
         groups=([1],[3],[4,5],[7,8,10],[13,14,15],[9,11,12,16,17,18,19,20],
                 [21,22],[24,27],[25,26,28],[29,30])
@@ -142,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
-            return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions'])) for k,m in MODULES.items()])
+            return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png'}[name.rsplit('.',1)[1]]
@@ -232,19 +249,19 @@ class Handler(BaseHTTPRequestHandler):
             if s['role']!='employee': raise PermissionError('Войдите как сотрудник')
             name=s['employee']
             if not name:raise PermissionError('Введите ФИО заново')
-            if s['position']!='operator':raise ValueError('Тесты для этой должности готовятся')
             attraction=p.get('attraction','seventh-heaven')
             if not isinstance(attraction,str) or attraction not in MODULES:raise ValueError('Выберите аттракцион из списка')
             module=MODULES[attraction]
-            questions={q['id']:q for q in module['bank']['questions']}
-            qs=[questions[i] for i in ticket(attraction)]
+            bank=bank_for(attraction,s['position'])
+            questions={q['id']:q for q in bank['questions']}
+            qs=[questions[i] for i in ticket(attraction,s['position'])]
             aid=secrets.token_urlsafe(16)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
                 expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),module['bank']['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+TEST_SECONDS))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+TEST_SECONDS))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':

@@ -145,10 +145,49 @@ class TestingSite(unittest.TestCase):
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
             self.assertEqual(self.request('/api/admin/attempts',session=session)[0],403)
             status,current,_=self.request('/api/start',dict(employee='Подмена',position='operator'),session)
-            self.assertEqual(status,200 if position=='operator' else 400)
+            self.assertEqual(status,200)
+            self.assertEqual(current['position'],position)
             if position=='operator':
                 self.assertEqual(current['employee'],'Иванов Иван Иванович')
                 self.assertEqual(current['position'],'operator')
+
+    def test_technical_banks_authorization_scoring_and_review(self):
+        admin=self.login('admin')
+        for position,prefix in [('mechanic','M'),('electrician','E')]:
+            bank=app.TECHNICAL_BANKS[position];questions={q['id']:q for q in bank['questions']}
+            self.assertEqual(len(questions),26)
+            self.assertEqual(sum(bool(q['options']) for q in questions.values()),17)
+            for _ in range(30):
+                ids=app.ticket('seventh-heaven',position)
+                self.assertEqual(len(set(ids)),10)
+                self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+                self.assertTrue(all(i.startswith(prefix) for i in ids))
+            status,data,cookie=self.request('/api/login',dict(role='employee',employee='Технический тест',position=position))
+            session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
+            self.assertEqual(self.request('/api/start',dict(attraction='mill',position='operator'),session)[0],400)
+            status,current,_=self.request('/api/start',dict(attraction='seventh-heaven'),session)
+            self.assertEqual(status,200);self.assertEqual(current['version'],bank['version'])
+            self.assertTrue(599<=current['remaining']<=600)
+            aid=current['id'];self.assertNotIn('answer',current['question'])
+            for _ in range(10):
+                q=current['question'];self.assertTrue(q['id'].startswith(prefix))
+                answer=questions[q['id']]['answer'] if q['options'] else 'Ответ специалиста'
+                status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),session)
+                self.assertEqual(status,200)
+            self.assertEqual((current['correct'],current['pending']),(6,4))
+            for detail in current['details']:self.assertTrue(detail['expected'])
+            saved=self.request('/api/admin/attempt/'+aid,session=admin)[1]
+            for q in saved['questions']:
+                if not q['options']:
+                    self.assertEqual(self.request('/api/admin/review',dict(attempt=aid,question=q['id'],score=1,note='Проверено'),admin)[0],200)
+            app.initialize()
+            result=self.request('/api/current',session=session)[1]
+            self.assertEqual((result['correct'],result['evaluated'],result['pending']),(10,10,0))
+            self.assertEqual(result['position'],position)
+        status,modules,_=self.request('/api/modules')
+        seventh=next(m for m in modules if m['id']=='seventh-heaven')
+        self.assertEqual(seventh['questions_by_position'],dict(operator=30,mechanic=26,electrician=26))
+        self.assertEqual(next(m for m in modules if m['id']=='mill')['positions'],['operator'])
 
     def test_timer_survives_reload_and_expiry(self):
         employee=self.login();admin=self.login('admin')
