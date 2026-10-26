@@ -19,13 +19,17 @@ MODULES = {
 TECHNICAL_BANKS = {position: json.loads((ROOT / ('seventh-' + position + '.json')).read_text())
                    for position in ('mechanic', 'electrician')}
 
+COASTER_TECHNICAL_BANKS = {position: json.loads((ROOT / ('coaster-' + position + '.json')).read_text())
+                           for position in ('mechanic', 'electrician')}
+QUESTION_IMAGES = {q['image'] for bank in COASTER_TECHNICAL_BANKS.values() for q in bank['questions'] if q.get('image')}
+
 def available_positions(attraction):
-    return ['operator', 'mechanic', 'electrician'] if attraction == 'seventh-heaven' else ['operator']
+    return ['operator', 'mechanic', 'electrician'] if attraction in ('seventh-heaven', 'russian-coaster') else ['operator']
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
-    return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BANKS[position]
+    return MODULES[attraction]['bank'] if position == 'operator' else (COASTER_TECHNICAL_BANKS if attraction == 'russian-coaster' else TECHNICAL_BANKS)[position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
@@ -97,7 +101,7 @@ def ticket(attraction='seventh-heaven', position='operator'):
     return closed + opened
 
 def public_question(q):
-    return {k: q[k] for k in ('id','question','options')}
+    return {k: q[k] for k in ('id','question','options','image','image_caption') if k in q}
 
 def summary(a):
     qs = json.loads(a['questions']); answers = json.loads(a['answers']); reviews = json.loads(a['reviews'])
@@ -160,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
             return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
+        if path in QUESTION_IMAGES:
+            return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png'}[name.rsplit('.',1)[1]]
@@ -195,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         qs=json.loads(a['questions']); answers=json.loads(a['answers'])
         result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs),**timing(a))
         if a['finished']:
-            reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id']))) for q in qs]
+            reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id'])),image=q.get('image'),image_caption=q.get('image_caption')) for q in qs]
         else:
             result['question']=public_question(qs[len(answers)])
         return result
