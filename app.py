@@ -11,10 +11,12 @@ BANK = json.loads((ROOT / 'bank.json').read_text())
 QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
+CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 MODULES = {
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
     'mill': dict(name='Мельница', bank=MILL),
+    'cashier-basics': dict(name='Работа кассира-операциониста', bank=CASHIER),
 }
 TECHNICAL_BANKS = {position: json.loads((ROOT / ('seventh-' + position + '.json')).read_text())
                    for position in ('mechanic', 'electrician')}
@@ -27,16 +29,18 @@ TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster':
 QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')}
 
 def available_positions(attraction):
+    if attraction == 'cashier-basics': return ['cashier']
     return ['operator', 'mechanic', 'electrician'] if attraction in TECHNICAL_BY_ATTRACTION else ['operator']
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
+    if position == 'cashier': return CASHIER
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
-POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик'}
+POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир'}
 TEST_SECONDS = 600
 
 @contextmanager

@@ -1,6 +1,7 @@
 'use strict';
 const app=document.getElementById('app');let auth={},attempt=null,modules=[],timer=null;
-const positions={operator:'Оператор-контролёр',mechanic:'Механик',electrician:'Электрик'};
+const positions={operator:'Оператор-контролёр',mechanic:'Механик',electrician:'Электрик',cashier:'Кассир'};
+function testCount(position){const n=modules.filter(m=>m.positions.includes(position)).length;const suffix=n%10===1&&n%100!==11?'тест':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'теста':'тестов';return `Доступно ${n} ${suffix}`;}
 function stopTimer(){clearInterval(timer);timer=null;}
 function duration(n){return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;}
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -11,15 +12,15 @@ function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.
 function title(t,sub){document.body.classList.remove('home-background');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
- title('Выберите аттракцион',auth.employee+' · '+positions[auth.position]);
+ title('Выберите тест',auth.employee+' · '+positions[auth.position]);
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p','На каждый аттракцион — 10 минут: 6 тестовых вопросов и 4 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
- const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор аттракциона');let selected=null;const choices=[];
+ const f=el('form',undefined,'card');f.append(el('p','На каждый тест — 10 минут: 6 тестовых вопросов и 4 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
  const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
-  const icon=el('span',['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
+  const icon=el('span',m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
   choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.questions_by_position[auth.position]} вопросов в банке · 10 минут`,'attraction-meta'));
   choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
@@ -36,13 +37,13 @@ function login(selectedPosition){
   panel.append(el('h2','Кем вы работаете?'));
   const list=el('div',undefined,'position-list');
   for(const [id,name]of Object.entries(positions)){
-   const b=button('',()=>login(id),'position-choice'),icon=el('span',{operator:'◎',mechanic:'⚙',electrician:'ϟ'}[id],'position-icon'),copy=el('span',undefined,'position-copy');
-   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',id==='operator'?'Доступны 3 аттракциона':'Доступны: Седьмое небо, Русские горки, Мельница','position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
+   const b=button('',()=>login(id),'position-choice'),icon=el('span',{operator:'◎',mechanic:'⚙',electrician:'ϟ',cashier:'▤'}[id],'position-icon'),copy=el('span',undefined,'position-copy');
+   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',testCount(id),'position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
   }panel.append(list,el('p','Сотрудникам не нужен пароль.','fine'));
  }else{
   panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
   const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
-  f.append(el('p','10 вопросов · 10 минут на каждый аттракцион','fine'));
+  f.append(el('p','10 вопросов · 10 минут на каждый тест','fine'));
   const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit,el('p','ФИО, должность и ответы сохраняются для проверки руководителем.','fine'));
   f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position:selectedPosition});document.getElementById('logout').hidden=false;attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();},submit);};panel.append(f);
  }
