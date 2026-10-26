@@ -19,3 +19,16 @@ body.home-background::before{content:'';position:fixed;inset:0;z-index:-1;pointe
 @media(max-width:700px){header{padding:12px 16px;gap:12px;flex-wrap:wrap}.park-logo{width:85px;height:58px}.corporate-label{font-size:10px;max-width:135px}.brand{gap:10px}nav{gap:14px}.home-background main{padding:30px 18px 45px}.welcome-layout{grid-template-columns:1fr;gap:20px}.welcome-intro{padding-top:0}.welcome-intro h1{font-size:36px;margin-bottom:14px}.welcome-intro p{max-width:none}.welcome-panel{padding:24px 18px}.position-choice{padding:18px 14px;gap:12px}.position-copy strong{font-size:16px}.home-background footer{padding:22px 18px}body.home-background{background-attachment:scroll}}
 
 .question-figure{margin:24px 0;padding:14px;border:1px solid #dce5db;border-radius:14px;background:#fff}.question-figure img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:auto;cursor:zoom-in}.image-dialog{width:94vw;max-width:1400px;max-height:94vh;border:0;border-radius:16px;padding:20px}.image-dialog img{display:block;max-width:100%;max-height:76vh;object-fit:contain;margin:auto}.image-dialog::backdrop{background:rgba(0,0,0,.7)}
+
+/* Compact role selection aligned to the right on wide screens. */
+.home-background header{padding-top:12px;padding-bottom:12px}
+.welcome-panel{width:100%;max-width:420px;justify-self:end;padding:24px;border-radius:22px}
+.welcome-panel h2{font-size:23px;margin:0 0 18px}
+.position-list{gap:11px}
+.position-choice{min-height:76px;padding:14px 15px;gap:13px;border-bottom-width:3px;border-radius:13px}
+.position-icon{width:42px;height:42px;font-size:28px;border-radius:11px}
+.position-copy{gap:4px}.position-copy strong{font-size:17px}
+.welcome-panel>.fine{margin-top:16px}
+@media(min-width:701px){.home-background main{max-width:1360px;padding:55px 40px 65px}.welcome-layout{grid-template-columns:minmax(0,1fr) 420px;gap:70px}.welcome-intro{padding-top:38px}.welcome-intro h1{max-width:620px;font-size:clamp(36px,4.2vw,56px)}.welcome-intro p{max-width:440px}}
+@media(min-width:701px) and (max-width:1000px){.home-background main{padding:40px 25px 50px}.welcome-layout{grid-template-columns:minmax(0,1fr) 360px;gap:30px}.welcome-intro{padding-top:25px}.welcome-intro h1{font-size:38px}}
+@media(max-width:700px){.welcome-panel{max-width:none;padding:20px 16px}.welcome-intro h1{font-size:34px}.position-choice{min-height:72px;padding:12px}.position-copy strong{font-size:16px}.home-background header{padding-top:10px;padding-bottom:10px}}

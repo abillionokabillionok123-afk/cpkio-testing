@@ -31,7 +31,7 @@ function login(selectedPosition){
  if(location.pathname==='/admin')return legacyLogin();
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
- intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверим знания?'),el('p','Выберите свою должность, чтобы перейти к тестированию.','muted'));
+ intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выбери свою должность, чтобы начать тестирование','muted'));
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
   panel.append(el('h2','Кем вы работаете?'));
