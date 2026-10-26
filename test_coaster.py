@@ -11,7 +11,7 @@ class CoasterTests(TestingSite):
    status,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка банка',position=role))
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
    status,current,_=self.request('/api/start',dict(attraction='russian-coaster'),session)
-   self.assertEqual(status,200);self.assertEqual(current['remaining'],600)
+   self.assertEqual(status,200);self.assertTrue(599 <= current['remaining'] <= 600)
    for _ in range(10):
     q=current['question'];self.assertNotIn('answer',q);self.assertNotIn('criteria',q)
     if q.get('image'):

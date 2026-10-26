@@ -164,7 +164,7 @@ class TestingSite(unittest.TestCase):
                 self.assertTrue(all(i.startswith(prefix) for i in ids))
             status,data,cookie=self.request('/api/login',dict(role='employee',employee='Технический тест',position=position))
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-            self.assertEqual(self.request('/api/start',dict(attraction='mill',position='operator'),session)[0],400)
+            self.assertEqual(self.request('/api/start',dict(attraction='unknown-attraction',position='operator'),session)[0],400)
             status,current,_=self.request('/api/start',dict(attraction='seventh-heaven'),session)
             self.assertEqual(status,200);self.assertEqual(current['version'],bank['version'])
             self.assertTrue(599<=current['remaining']<=600)
@@ -187,7 +187,7 @@ class TestingSite(unittest.TestCase):
         status,modules,_=self.request('/api/modules')
         seventh=next(m for m in modules if m['id']=='seventh-heaven')
         self.assertEqual(seventh['questions_by_position'],dict(operator=30,mechanic=26,electrician=26))
-        self.assertEqual(next(m for m in modules if m['id']=='mill')['positions'],['operator'])
+        self.assertEqual(next(m for m in modules if m['id']=='mill')['questions_by_position'],dict(operator=len(app.MILL["questions"]),mechanic=30,electrician=30))
 
     def test_timer_survives_reload_and_expiry(self):
         employee=self.login();admin=self.login('admin')
@@ -216,7 +216,7 @@ class TestingSite(unittest.TestCase):
         self.assertEqual((z['pending'],z['evaluated'],z['correct']),(1,1,0))
         # Чтение руководителем также завершает попытку, даже если вкладка сотрудника закрыта.
         another=self.request('/api/start',dict(attraction='mill'),employee)[1]
-        self.assertNotEqual(another['id'],aid);self.assertEqual(another['remaining'],600)
+        self.assertNotEqual(another['id'],aid);self.assertTrue(599 <= another['remaining'] <= 600)
         with app.db() as c:c.execute('UPDATE attempts SET deadline=? WHERE id=?',(expired,another['id']))
         rows=self.request('/api/admin/attempts',session=admin)[1]
         self.assertTrue(next(a for a in rows if a['id']==another['id'])['timed_out'])

@@ -21,15 +21,18 @@ TECHNICAL_BANKS = {position: json.loads((ROOT / ('seventh-' + position + '.json'
 
 COASTER_TECHNICAL_BANKS = {position: json.loads((ROOT / ('coaster-' + position + '.json')).read_text())
                            for position in ('mechanic', 'electrician')}
-QUESTION_IMAGES = {q['image'] for bank in COASTER_TECHNICAL_BANKS.values() for q in bank['questions'] if q.get('image')}
+MILL_TECHNICAL_BANKS = {position: json.loads((ROOT / ('mill-' + position + '.json')).read_text())
+                        for position in ('mechanic', 'electrician')}
+TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster': COASTER_TECHNICAL_BANKS, 'mill': MILL_TECHNICAL_BANKS}
+QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')}
 
 def available_positions(attraction):
-    return ['operator', 'mechanic', 'electrician'] if attraction in ('seventh-heaven', 'russian-coaster') else ['operator']
+    return ['operator', 'mechanic', 'electrician'] if attraction in TECHNICAL_BY_ATTRACTION else ['operator']
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
-    return MODULES[attraction]['bank'] if position == 'operator' else (COASTER_TECHNICAL_BANKS if attraction == 'russian-coaster' else TECHNICAL_BANKS)[position]
+    return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}

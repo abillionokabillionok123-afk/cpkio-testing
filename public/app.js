@@ -37,7 +37,7 @@ function login(selectedPosition){
   const list=el('div',undefined,'position-list');
   for(const [id,name]of Object.entries(positions)){
    const b=button('',()=>login(id),'position-choice'),icon=el('span',{operator:'◎',mechanic:'⚙',electrician:'ϟ'}[id],'position-icon'),copy=el('span',undefined,'position-copy');
-   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',id==='operator'?'Доступны 3 аттракциона':'Доступно: Седьмое небо, Русские горки','position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
+   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',id==='operator'?'Доступны 3 аттракциона':'Доступны: Седьмое небо, Русские горки, Мельница','position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
   }panel.append(list,el('p','Сотрудникам не нужен пароль.','fine'));
  }else{
   panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
