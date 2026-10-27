@@ -44,8 +44,8 @@ class TestingSite(unittest.TestCase):
             answer=app.QUESTIONS[q['id']]['answer'] if q['options'] else 'Ответ для ручной проверки'
             status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)
             self.assertEqual(status,200)
-        self.assertTrue(current['finished']);self.assertEqual(current['correct'],6);self.assertEqual(current['pending'],4)
-        self.assertEqual(current['evaluated'],6)
+        self.assertTrue(current['finished']);self.assertEqual(current['correct'],8);self.assertEqual(current['pending'],2)
+        self.assertEqual(current['evaluated'],8)
         self.assertEqual(self.request('/api/answer',dict(attempt=aid,question=1,answer='А'),employee)[0],400)
         a=self.request('/api/admin/attempt/'+aid,session=admin)[1]
         for q in a['questions']:
@@ -64,7 +64,7 @@ class TestingSite(unittest.TestCase):
         self.assertIn('на высоте',app.QUESTIONS[20]['question'])
         for _ in range(100):
             ids=app.ticket();self.assertEqual(len(set(ids)),10)
-            self.assertEqual(sum(bool(app.QUESTIONS[i]['options']) for i in ids),6)
+            self.assertEqual(sum(bool(app.QUESTIONS[i]['options']) for i in ids),8)
             self.assertIn(29,ids)
 
     def test_coaster_separation_and_user_edits(self):
@@ -75,11 +75,11 @@ class TestingSite(unittest.TestCase):
         self.assertIn('300 кг',questions[3]['options'][0]['text'])
         for _ in range(100):
             ids=app.ticket('russian-coaster');self.assertEqual(len(set(ids)),10)
-            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),8)
             self.assertIn(3,ids)
         employee=self.login()
         status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-        self.assertEqual(len(modules),5);self.assertNotIn('answer',str(modules))
+        self.assertEqual(len(modules),6);self.assertNotIn('answer',str(modules))
         self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
         status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
@@ -91,7 +91,7 @@ class TestingSite(unittest.TestCase):
             q=current['question'];answer=questions[q['id']]['answer'] if q['options'] else 'Практический ответ'
             status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)
             self.assertEqual(status,200)
-        self.assertEqual((current['correct'],current['pending']),(6,4))
+        self.assertEqual((current['correct'],current['pending']),(8,2))
         self.assertEqual(current['version'],app.COASTER['version'])
         with app.db() as c:
             a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
@@ -121,7 +121,7 @@ class TestingSite(unittest.TestCase):
         self.assertIn('Вызов главного механика',questions[30]['criteria'])
         for _ in range(100):
             ids=app.ticket('mill');self.assertEqual(len(set(ids)),10)
-            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+            self.assertEqual(sum(bool(questions[i]['options']) for i in ids),8)
         employee=self.login()
         status,current,_=self.request('/api/start',dict(employee='Мельница тест',attraction='mill'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Мельница')
@@ -130,7 +130,7 @@ class TestingSite(unittest.TestCase):
             q=current['question'];answer=questions[q['id']]['answer'] if q['options'] else 'Ответ для проверки'
             status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),employee)
             self.assertEqual(status,200)
-        self.assertEqual((current['correct'],current['pending']),(6,4))
+        self.assertEqual((current['correct'],current['pending']),(8,2))
         self.assertEqual(current['version'],app.MILL['version'])
 
 
@@ -160,7 +160,7 @@ class TestingSite(unittest.TestCase):
             for _ in range(30):
                 ids=app.ticket('seventh-heaven',position)
                 self.assertEqual(len(set(ids)),10)
-                self.assertEqual(sum(bool(questions[i]['options']) for i in ids),6)
+                self.assertEqual(sum(bool(questions[i]['options']) for i in ids),8)
                 self.assertTrue(all(i.startswith(prefix) for i in ids))
             status,data,cookie=self.request('/api/login',dict(role='employee',employee='Технический тест',position=position))
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
@@ -174,7 +174,7 @@ class TestingSite(unittest.TestCase):
                 answer=questions[q['id']]['answer'] if q['options'] else 'Ответ специалиста'
                 status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),session)
                 self.assertEqual(status,200)
-            self.assertEqual((current['correct'],current['pending']),(6,4))
+            self.assertEqual((current['correct'],current['pending']),(8,2))
             for detail in current['details']:self.assertTrue(detail['expected'])
             saved=self.request('/api/admin/attempt/'+aid,session=admin)[1]
             for q in saved['questions']:

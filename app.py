@@ -13,7 +13,9 @@ COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
 CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
+TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
 MODULES = {
+    'drop-tower': dict(name='Башня падения', bank=TOWER_BANKS['operator']),
     'initial-operator': dict(name='Первичная аттестация оператора-контролёра', bank=INITIAL_OPERATOR),
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
@@ -27,7 +29,7 @@ COASTER_TECHNICAL_BANKS = {position: json.loads((ROOT / ('coaster-' + position +
                            for position in ('mechanic', 'electrician')}
 MILL_TECHNICAL_BANKS = {position: json.loads((ROOT / ('mill-' + position + '.json')).read_text())
                         for position in ('mechanic', 'electrician')}
-TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster': COASTER_TECHNICAL_BANKS, 'mill': MILL_TECHNICAL_BANKS}
+TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster': COASTER_TECHNICAL_BANKS, 'mill': MILL_TECHNICAL_BANKS, 'drop-tower': TOWER_BANKS}
 QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')} | {q['image'] for q in INITIAL_OPERATOR['questions'] if q.get('image')}
 
 def available_positions(attraction):
@@ -92,25 +94,13 @@ def ticket(attraction='seventh-heaven', position='operator'):
     if attraction == 'initial-operator':
         bank = bank_for(attraction, position)
         return secrets.SystemRandom().sample([q['id'] for q in bank['questions']], 10)
-    if position != 'operator':
-        bank = bank_for(attraction, position)
-        closed = [q['id'] for q in bank['questions'] if q['options']]
-        opened = [q['id'] for q in bank['questions'] if not q['options']]
-        rng = secrets.SystemRandom()
-        return rng.sample(closed, 6) + rng.sample(opened, 4)
-    if attraction=='mill':
-        groups=([1],[3],[4,5],[7,8,10],[13,14,15],[9,11,12,16,17,18,19,20],
-                [21,22],[24,27],[25,26,28],[29,30])
-        return [secrets.choice(g) for g in groups]
-    if attraction=='russian-coaster':
-        groups=([1],[3],[4,5,6,7],[8,9,10,11,16,17,20],[12,13,14],[15,18],
-                [21,22,23],[24,25],[26,27],[28,29,30])
-        return [secrets.choice(g) for g in groups]
-    # 6 закрытых: подготовка, пассажиры, ветер, рост, загрузка, управление.
-    closed = [secrets.choice(g) for g in ([4,5,6], [7,8,9,15,16,17], [11], [12], [14], [3,10,18,19,20])]
-    # 4 ситуационных: допуск, погода, эвакуация и организация работы.
-    opened = [secrets.choice([25,28]), secrets.choice([26,27]), 29, secrets.choice([21,22,23,24,30])]
-    return closed + opened
+    bank = bank_for(attraction, position)
+    closed = [q['id'] for q in bank['questions'] if q['options']]
+    opened = [q['id'] for q in bank['questions'] if not q['options']]
+    rng = secrets.SystemRandom()
+    required_closed = [1, 3] if position == 'operator' and attraction == 'russian-coaster' else []
+    required_open = [29] if position == 'operator' and attraction == 'seventh-heaven' else []
+    return required_closed + rng.sample([i for i in closed if i not in required_closed], 8-len(required_closed)) + required_open + rng.sample([i for i in opened if i not in required_open], 2-len(required_open))
 
 def public_question(q):
     return {k: q[k] for k in ('id','question','options','image','image_caption') if k in q}

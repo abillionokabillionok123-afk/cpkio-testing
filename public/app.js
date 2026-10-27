@@ -15,7 +15,7 @@ function chooseModule(){
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p','В каждом билете 10 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 6 тестовых вопросов и 4 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const f=el('form',undefined,'card');f.append(el('p','В каждом билете 10 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 8 тестовых вопросов и 2 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
  const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
@@ -52,7 +52,7 @@ function login(selectedPosition){
 function legacyLogin(){
  stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
  intro.append(el('div','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
- const features=el('div',undefined,'feature-grid');for(const [a,b]of[['10','вопросов в билете'],['6 + 4','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
+ const features=el('div',undefined,'feature-grid');for(const [a,b]of[['10','вопросов в билете'],['8 + 2','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
  const f=el('form',undefined,'card');f.append(el('span',admin?'Раздел руководителя':'Проверка знаний · 3 аттракциона','pill'),el('h2',admin?'Вход руководителя':'Начать проверку'),el('p',admin?'Войдите с паролем администратора.':'Вопросы выдаются по одному. Результат и разбор появятся после завершения.','muted'));
  let name,position,pass;
  if(admin){pass=input(f,'Пароль руководителя','password','password');pass.autocomplete='current-password';}
