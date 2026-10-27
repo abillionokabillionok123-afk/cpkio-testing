@@ -25,7 +25,7 @@
       "answer": "А",
       "criteria": "",
       "source": "ОБ, PDF с. 9",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -77,7 +77,7 @@
       "answer": "В",
       "criteria": "",
       "source": "ОБ, PDF с. 9",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -104,7 +104,7 @@
       "answer": "Г",
       "criteria": "",
       "source": "РЭ, PDF с. 13, таблица 2",
-      "image": "tower-tower-base.jpg",
+      "image": "/question-images/tower-tower-base.jpg",
       "image_caption": "Фрагмент общей схемы: нижняя часть башни и основание · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -131,7 +131,7 @@
       "answer": "А",
       "criteria": "",
       "source": "РЭ, PDF с. 13, таблица 2",
-      "image": "tower-tower-base.jpg",
+      "image": "/question-images/tower-tower-base.jpg",
       "image_caption": "Фрагмент общей схемы: нижняя часть башни и основание · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -521,7 +521,7 @@
         "Не заменять проверку работой с посетителями."
       ],
       "source": "РЭ, PDF с. 5, 9–10",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -535,7 +535,7 @@
         "До эксплуатации устранить выявленную неисправность; не считать окраску решением проблемы основания."
       ],
       "source": "РЭ, PDF с. 13, таблица 2; PDF с. 9",
-      "image": "tower-tower-base.jpg",
+      "image": "/question-images/tower-tower-base.jpg",
       "image_caption": "Фрагмент общей схемы: нижняя часть башни и основание · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -642,7 +642,7 @@
         "Не путать несущую конструкцию с устройствами удержания пассажира в кресле; последний пункт — методический критерий."
       ],
       "source": "ОБ, PDF с. 8–9",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {

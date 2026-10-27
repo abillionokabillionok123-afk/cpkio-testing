@@ -75,7 +75,7 @@
       "answer": "В",
       "criteria": "",
       "source": "Правила, раздел «Общая информация»; РЭ, PDF с. 6",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -515,7 +515,7 @@
         "При неисправности во время пробного пуска после устранения повторить проверку без нагрузки."
       ],
       "source": "РЭ, PDF с. 9–10; РТО, PDF с. 3–4",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -578,7 +578,7 @@
         "Не сбрасывать аварийную кнопку до полной остановки оборудования."
       ],
       "source": "РЭ, PDF с. 11",
-      "image": "tower-tower-general.jpg",
+      "image": "/question-images/tower-tower-general.jpg",
       "image_caption": "Общий вид и обозначения основных частей башни · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
@@ -630,7 +630,7 @@
         "Сигнал к отправлению давать после проверки безопасности посадки."
       ],
       "source": "РЭ, PDF с. 10, 13",
-      "image": "tower-tower-base.jpg",
+      "image": "/question-images/tower-tower-base.jpg",
       "image_caption": "Фрагмент общей схемы: нижняя часть башни и основание · 1255 РЭ Башня падения.pdf, PDF с. 8, рисунок 1"
     },
     {
