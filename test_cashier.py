@@ -5,7 +5,7 @@ class CashierTests(TestingSite):
  def test_cashier_access_and_scoring(self):
   status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
   counts={p:sum(p in m['positions'] for m in modules) for p in app.POSITIONS}
-  self.assertEqual(counts,dict(operator=3,mechanic=3,electrician=3,cashier=1))
+  self.assertEqual(counts,dict(operator=4,mechanic=3,electrician=3,cashier=1))
   for role in app.POSITIONS:
    status,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка раздела кассиров',position=role))
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])

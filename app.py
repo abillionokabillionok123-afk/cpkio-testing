@@ -12,7 +12,9 @@ QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
 CASHIER = json.loads((ROOT / 'cashier.json').read_text())
+INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 MODULES = {
+    'initial-operator': dict(name='Первичная аттестация оператора-контролёра', bank=INITIAL_OPERATOR),
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
     'mill': dict(name='Мельница', bank=MILL),
@@ -26,7 +28,7 @@ COASTER_TECHNICAL_BANKS = {position: json.loads((ROOT / ('coaster-' + position +
 MILL_TECHNICAL_BANKS = {position: json.loads((ROOT / ('mill-' + position + '.json')).read_text())
                         for position in ('mechanic', 'electrician')}
 TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster': COASTER_TECHNICAL_BANKS, 'mill': MILL_TECHNICAL_BANKS}
-QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')}
+QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')} | {q['image'] for q in INITIAL_OPERATOR['questions'] if q.get('image')}
 
 def available_positions(attraction):
     if attraction == 'cashier-basics': return ['cashier']
@@ -87,6 +89,9 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 def ticket(attraction='seventh-heaven', position='operator'):
+    if attraction == 'initial-operator':
+        bank = bank_for(attraction, position)
+        return secrets.SystemRandom().sample([q['id'] for q in bank['questions']], 10)
     if position != 'operator':
         bank = bank_for(attraction, position)
         closed = [q['id'] for q in bank['questions'] if q['options']]
