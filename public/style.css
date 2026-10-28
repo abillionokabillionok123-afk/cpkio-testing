@@ -32,3 +32,21 @@ body.home-background::before{content:'';position:fixed;inset:0;z-index:-1;pointe
 @media(min-width:701px){.home-background main{max-width:1360px;padding:55px 40px 65px}.welcome-layout{grid-template-columns:minmax(0,1fr) 420px;gap:70px}.welcome-intro{padding-top:38px}.welcome-intro h1{max-width:620px;font-size:clamp(36px,4.2vw,56px)}.welcome-intro p{max-width:440px}}
 @media(min-width:701px) and (max-width:1000px){.home-background main{padding:40px 25px 50px}.welcome-layout{grid-template-columns:minmax(0,1fr) 360px;gap:30px}.welcome-intro{padding-top:25px}.welcome-intro h1{font-size:38px}}
 @media(max-width:700px){.welcome-panel{max-width:none;padding:20px 16px}.welcome-intro h1{font-size:34px}.position-choice{min-height:72px;padding:12px}.position-copy strong{font-size:16px}.home-background header{padding-top:10px;padding-bottom:10px}}
+
+/* Position selection: introduction above a horizontal row of roles. */
+.welcome-selection{grid-template-columns:minmax(0,1fr);gap:30px}
+.welcome-selection .welcome-intro{padding-top:0;text-align:center}
+.welcome-selection .welcome-intro h1{max-width:none;margin:12px 0 18px;font-size:clamp(30px,3.6vw,48px)}
+.welcome-selection .welcome-intro p{max-width:none;margin:0}
+.welcome-selection .welcome-panel{max-width:none;justify-self:stretch;padding:24px}
+.welcome-selection .welcome-panel h2{font-size:22px;margin-bottom:20px}
+.welcome-selection .position-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.welcome-selection .position-choice{min-width:0;min-height:116px;padding:16px 12px;gap:10px;align-items:flex-start;position:relative}
+.welcome-selection .position-copy{min-width:0;gap:8px;padding-top:3px}
+.welcome-selection .position-copy strong{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.welcome-selection .position-caption{font-size:13px}
+.welcome-selection .position-arrow{display:none}
+.welcome-selection .position-icon{width:36px;height:36px;font-size:26px}
+@media(min-width:701px) and (max-width:1050px){.welcome-selection .position-list{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-selection .position-choice{min-height:88px}}
+@media(max-width:700px){.welcome-selection{gap:22px}.welcome-selection .welcome-panel{padding:20px 16px}.welcome-selection .position-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.welcome-selection .position-choice{min-height:132px;flex-direction:column;padding:13px}.welcome-selection .position-copy strong{font-size:15px}.welcome-selection .welcome-intro h1{font-size:32px}.welcome-selection .welcome-intro p{font-size:16px}}
+@media(max-width:360px){.welcome-selection .position-list{grid-template-columns:1fr}.welcome-selection .position-choice{min-height:76px;flex-direction:row}}
