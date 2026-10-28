@@ -80,3 +80,11 @@ body:has(.welcome-selection) footer{padding:20px 4%;background:#fff}
 @media(min-width:701px) and (max-width:1050px){.welcome-selection .position-list{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-selection .welcome-intro{padding:38px 4%;min-height:360px}}
 @media(max-width:700px){.welcome-selection .welcome-intro{padding:32px 20px;min-height:0;background-position:center}.welcome-selection .welcome-intro h1{font-size:34px}.welcome-selection .welcome-intro p{font-size:16px}.welcome-badges{gap:8px;margin-top:20px}.welcome-badges>span{font-size:12px;padding:9px;max-width:none}.welcome-badges b{font-size:22px}.welcome-selection .welcome-panel{padding:20px 16px 28px}.welcome-selection .position-list{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-selection .position-choice{padding:0}.welcome-selection .position-choice>img{height:150px}.welcome-selection .position-copy{padding:14px 10px;gap:10px}.welcome-selection .position-copy strong{font-size:15px;min-height:40px}.welcome-selection .position-caption{font-size:12px;padding:6px 9px}.role-cta{font-size:14px;padding:11px}}
 @media(max-width:360px){.welcome-selection .position-list{grid-template-columns:1fr}.welcome-selection .position-choice>img{height:190px}.welcome-selection .position-copy strong{min-height:0}}
+/* Compact navigation bar: minimum whitespace around the park identity. */
+header,body:has(.welcome-selection) header,.home-background header{padding:5px 24px;gap:16px;min-height:58px}
+header .park-logo{width:78px;height:48px}
+header .brand{gap:12px}
+header .corporate-label{font-size:11px;line-height:1.3;max-width:160px}
+header nav{gap:20px}
+header .quiet{padding:7px 11px}
+@media(max-width:700px){header,body:has(.welcome-selection) header,.home-background header{padding:5px 12px;gap:10px;min-height:54px}header .park-logo{width:66px;height:42px}header .brand{gap:8px}header .corporate-label{font-size:9px;max-width:112px}header nav{gap:10px}header nav a{font-size:10px}header .quiet{padding:6px 8px;font-size:11px}}
