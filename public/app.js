@@ -31,16 +31,18 @@ function login(selectedPosition){
  if(location.pathname==='/admin')return legacyLogin();
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
- intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выбери свою должность, чтобы начать тестирование','muted'));
+ intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted'));
  layout.classList.add(selectedPosition?'welcome-identification':'welcome-selection');
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
-  panel.append(el('h2','Кем вы работаете?'));
+  const badges=el('div',undefined,'welcome-badges');
+  for(const [icon,text] of [['◷','10 минут на тест'],['◎','ФИО без пароля'],['✓','Вопросы по вашей должности']]){const badge=el('span');badge.append(el('b',icon),el('span',text));badges.append(badge);}intro.append(badges);
   const list=el('div',undefined,'position-list');
   for(const [id,name]of Object.entries(positions)){
-   const b=button('',()=>login(id),'position-choice'),icon=el('span',{operator:'◎',mechanic:'⚙',electrician:'ϟ',cashier:'▤'}[id],'position-icon'),copy=el('span',undefined,'position-copy');
-   icon.setAttribute('aria-hidden','true');copy.append(el('strong',name),el('span',testCount(id),'position-caption'));b.append(icon,copy,el('span','→','position-arrow'));list.append(b);
-  }panel.append(list,el('p','Сотрудникам не нужен пароль.','fine'));
+   const b=button('',()=>login(id),'position-choice'),photo=el('img'),copy=el('span',undefined,'position-copy');
+   photo.src='/role-'+id+'.jpg';photo.alt='';photo.width=720;photo.height=480;
+   copy.append(el('strong',name),el('span',testCount(id),'position-caption'),el('span','Выбрать →','role-cta'));b.append(photo,copy);list.append(b);
+  }panel.append(list);
  }else{
   panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
   const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
