@@ -1,6 +1,6 @@
 'use strict';
 const app=document.getElementById('app');let auth={},attempt=null,modules=[],timer=null;
-const positions={operator:'Оператор-контролёр',mechanic:'Механик',electrician:'Электрик',cashier:'Кассир'};
+const positions={operator:'Оператор-контролёр',mechanic:'Механик',electrician:'Электрик',cashier:'Кассир',cleaner:'Уборщик территории'};
 function testCount(position){const n=modules.filter(m=>m.positions.includes(position)).length;const suffix=n%10===1&&n%100!==11?'тест':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'теста':'тестов';return `Доступно ${n} ${suffix}`;}
 function stopTimer(){clearInterval(timer);timer=null;}
 function duration(n){return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;}
@@ -15,13 +15,13 @@ function chooseModule(){
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p','В каждом билете 10 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 8 тестовых вопросов и 2 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const f=el('form',undefined,'card');f.append(el('p',auth.position==='cleaner'?'Тест содержит 23 вопроса с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'В каждом билете 10 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 8 тестовых вопросов и 2 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
  const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
   const icon=el('span',m.id==='initial-operator'?'✓':m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
-  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.questions_by_position[auth.position]} вопросов в банке · 10 минут${m.id==='initial-operator'?' · автопроверка':''}`,'attraction-meta'));
+  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.questions_by_position[auth.position]} вопросов в банке · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
   choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
  f.append(grid,submit);
@@ -36,7 +36,7 @@ function login(selectedPosition){
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
   const badges=el('div',undefined,'welcome-badges');
-  for(const [icon,text] of [['◷','10 минут на тест'],['◎','ФИО без пароля'],['✓','Вопросы по вашей должности']]){const badge=el('span');badge.append(el('b',icon),el('span',text));badges.append(badge);}intro.append(badges);
+  for(const [icon,text] of [['◷','10–30 минут на тест'],['◎','ФИО без пароля'],['✓','Вопросы по вашей должности']]){const badge=el('span');badge.append(el('b',icon),el('span',text));badges.append(badge);}intro.append(badges);
   const list=el('div',undefined,'position-list');
   for(const [id,name]of Object.entries(positions)){
    const b=button('',()=>login(id),'position-choice'),photo=el('img'),copy=el('span',undefined,'position-copy');
@@ -46,7 +46,7 @@ function login(selectedPosition){
  }else{
   panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
   const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
-  f.append(el('p','10 вопросов · 10 минут на каждый тест','fine'));
+  f.append(el('p',selectedPosition==='cleaner'?'23 вопроса · 30 минут · автопроверка':'10 вопросов · 10 минут на каждый тест','fine'));
   const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit,el('p','ФИО, должность и ответы сохраняются для проверки руководителем.','fine'));
   f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position:selectedPosition});document.getElementById('logout').hidden=false;attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();},submit);};panel.append(f);
  }
@@ -86,7 +86,7 @@ function renderAttempt(){
  if(attempt.remaining!==null){timer=setInterval(tick,1000);tick();}else clock.textContent='Старая попытка без лимита времени';
  wrap.append(top,clock,progress,card,el('p',attempt.employee+' · Версия банка '+attempt.version,'fine'));app.append(wrap);
 }
-function result(){title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);app.append(el('p',`Время прохождения: ${duration(attempt.duration)}${attempt.timed_out?' · Лимит 10 минут исчерпан. Неотправленные ответы — 0 баллов.':''}`,'muted'));const stats=el('div',undefined,'stats');for(const [v,t] of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const s=el('div',undefined,'stat');s.append(el('b',v),el('span',t));stats.append(s);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены. При необходимости обсудите ошибки с руководителем.','muted'));
+function result(){title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);app.append(el('p',`Время прохождения: ${duration(attempt.duration)}${attempt.timed_out?' · Время теста исчерпано. Неотправленные ответы — 0 баллов.':''}`,'muted'));const stats=el('div',undefined,'stats');for(const [v,t] of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const s=el('div',undefined,'stat');s.append(el('b',v),el('span',t));stats.append(s);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены. При необходимости обсудите ошибки с руководителем.','muted'));
  const card=el('section',undefined,'card');card.append(el('h2','Разбор ответов'));for(const [i,d]of attempt.details.entries()){const details=el('details');details.append(el('summary',`${i+1}. ${d.question}`));questionImage(details,d);const chosen=d.options.find(o=>o.id===d.answer);const expected=d.options.find(o=>o.id===d.expected);details.append(el('p','Ваш ответ: '+(chosen?chosen.id+'. '+chosen.text:(d.answer||'Не отправлен — 0 баллов')),'answer-text'),el('p','Эталон: '+(expected?expected.id+'. '+expected.text:d.expected)),el('p',d.source,'fine'));if(d.review)details.append(el('p',`Оценка: ${d.review.score}/1. ${d.review.note}`));card.append(details);}card.append(button('Обновить результат',async()=>{attempt=await api('/api/current');result();},'quiet'),button('Новая попытка',async()=>{chooseModule(attempt.employee);},'quiet'));app.append(card);}
 function formatDate(n){return n?new Date(n*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';}
 function analyticsCharts(data,selected,services){

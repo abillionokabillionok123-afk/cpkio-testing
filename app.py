@@ -12,9 +12,11 @@ QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
 CASHIER = json.loads((ROOT / 'cashier.json').read_text())
+CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
 MODULES = {
+    'cleaner-basics': dict(name='Стандарты работы уборщика территории', bank=CLEANER),
     'drop-tower': dict(name='Башня падения', bank=TOWER_BANKS['operator']),
     'initial-operator': dict(name='Первичная аттестация оператора-контролёра', bank=INITIAL_OPERATOR),
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
@@ -33,18 +35,20 @@ TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster':
 QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')} | {q['image'] for q in INITIAL_OPERATOR['questions'] if q.get('image')}
 
 def available_positions(attraction):
+    if attraction == 'cleaner-basics': return ['cleaner']
     if attraction == 'cashier-basics': return ['cashier']
     return ['operator', 'mechanic', 'electrician'] if attraction in TECHNICAL_BY_ATTRACTION else ['operator']
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
+    if position == 'cleaner': return CLEANER
     if position == 'cashier': return CASHIER
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
 LIMITS = {}
-POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир'}
+POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир','cleaner':'Уборщик территории'}
 TEST_SECONDS = 600
 
 @contextmanager
@@ -91,6 +95,8 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 def ticket(attraction='seventh-heaven', position='operator'):
+    if attraction == 'cleaner-basics':
+        return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], len(CLEANER['questions']))
     if attraction == 'initial-operator':
         bank = bank_for(attraction, position)
         return secrets.SystemRandom().sample([q['id'] for q in bank['questions']], 10)
@@ -123,7 +129,7 @@ def summary(a):
 # Analytics uses all attempts; the dashboard's recent-attempt list is bounded separately.
 PASS_PERCENT = 80
 SERVICES = {'operator': 'Служба сервиса · операторы', 'mechanic': 'Служба эксплуатации · механики',
-            'electrician': 'Служба энергетики · электрики', 'cashier': 'Служба кассиров'}
+            'electrician': 'Служба энергетики · электрики', 'cashier': 'Служба кассиров', 'cleaner': 'Служба благоустройства'}
 
 def analytics(rows):
     def identity(a):
@@ -209,10 +215,10 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
-            return self.send([dict(id=k,name=m['name'],version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
+            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=len(CLEANER['questions']) if k=='cleaner-basics' else 10,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
-        if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg'):
+        if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
@@ -317,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
                 expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+TEST_SECONDS))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+(1800 if attraction=='cleaner-basics' else TEST_SECONDS)))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':

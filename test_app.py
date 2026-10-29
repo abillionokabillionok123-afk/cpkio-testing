@@ -63,9 +63,27 @@ class TestingSite(unittest.TestCase):
         self.assertEqual(self.request('/api/admin/analytics')[0],403)
         self.assertEqual(self.request('/api/admin/analytics',session=employee)[0],403)
         status,data,_=self.request('/api/admin/analytics',session=admin)
-        self.assertEqual(status,200);self.assertEqual(len(data['services']),4)
+        self.assertEqual(status,200);self.assertEqual(len(data['services']),5)
         self.assertEqual(data['pass_percent'],80)
         self.assertEqual(data['overall']['completed'],data['overall']['passed']+data['overall']['failed']+data['overall']['pending'])
+
+    def test_cleaner_full_test_and_access(self):
+        status,data,cookie=self.request('/api/login',dict(role='employee',employee='Уборщик тест',position='cleaner'))
+        self.assertEqual(status,200);session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
+        self.assertEqual(self.request('/api/start',dict(attraction='mill'),session)[0],400)
+        status,a,_=self.request('/api/start',dict(attraction='cleaner-basics'),session)
+        self.assertEqual(status,200);self.assertEqual(a['total'],23);self.assertTrue(1799<=a['remaining']<=1800)
+        questions={q['id']:q for q in app.CLEANER['questions']}
+        self.assertEqual(len(questions),23)
+        self.assertGreater(len({q['answer'] for q in questions.values()}),1)
+        for i in range(23):
+            q=a['question'];self.assertNotIn('answer',q)
+            status,a,_=self.request('/api/answer',dict(attempt=a['id'],question=q['id'],answer=questions[q['id']]['answer']),session)
+            self.assertEqual(status,200)
+        self.assertEqual((a['correct'],a['pending'],a['total']),(23,0,23))
+        admin=self.login('admin');data=self.request('/api/admin/analytics',session=admin)[1]
+        service=next(s for s in data['services'] if s['id']=='cleaner');self.assertGreaterEqual(service['passed'],1)
+        self.assertEqual(self.request('/api/start',dict(attraction='cleaner-basics'),self.login())[0],400)
 
     def test_ticket_and_authoritative_bank(self):
         self.assertEqual(len(app.QUESTIONS),30)
@@ -88,7 +106,7 @@ class TestingSite(unittest.TestCase):
             self.assertIn(3,ids)
         employee=self.login()
         status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-        self.assertEqual(len(modules),6);self.assertNotIn('answer',str(modules))
+        self.assertEqual(len(modules),7);self.assertNotIn('answer',str(modules))
         self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
         status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
