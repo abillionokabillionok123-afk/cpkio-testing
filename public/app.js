@@ -89,8 +89,35 @@ function renderAttempt(){
 function result(){title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);app.append(el('p',`Время прохождения: ${duration(attempt.duration)}${attempt.timed_out?' · Лимит 10 минут исчерпан. Неотправленные ответы — 0 баллов.':''}`,'muted'));const stats=el('div',undefined,'stats');for(const [v,t] of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const s=el('div',undefined,'stat');s.append(el('b',v),el('span',t));stats.append(s);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены. При необходимости обсудите ошибки с руководителем.','muted'));
  const card=el('section',undefined,'card');card.append(el('h2','Разбор ответов'));for(const [i,d]of attempt.details.entries()){const details=el('details');details.append(el('summary',`${i+1}. ${d.question}`));questionImage(details,d);const chosen=d.options.find(o=>o.id===d.answer);const expected=d.options.find(o=>o.id===d.expected);details.append(el('p','Ваш ответ: '+(chosen?chosen.id+'. '+chosen.text:(d.answer||'Не отправлен — 0 баллов')),'answer-text'),el('p','Эталон: '+(expected?expected.id+'. '+expected.text:d.expected)),el('p',d.source,'fine'));if(d.review)details.append(el('p',`Оценка: ${d.review.score}/1. ${d.review.note}`));card.append(details);}card.append(button('Обновить результат',async()=>{attempt=await api('/api/current');result();},'quiet'),button('Новая попытка',async()=>{chooseModule(attempt.employee);},'quiet'));app.append(card);}
 function formatDate(n){return n?new Date(n*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';}
+function renderAnalytics(data){
+ const section=el('section',undefined,'analytics');
+ section.append(el('h2','Аналитика знаний'),el('p',`За всё время · Успешно: от ${data.pass_percent}% после полной проверки. На проверке и в процессе — отдельно.`,'muted'));
+ const summary=data.overall,stats=el('div',undefined,'analytics-stats');
+ for(const [value,label]of [[summary.employees,'Сотрудников завершили тесты'],[summary.completed,'Завершённых попыток'],[summary.passed,'Успешных попыток'],[summary.failed,'Ниже порога'],[summary.pending,'Ожидают проверки'],[summary.active,'В процессе']]){
+  const item=el('div',undefined,'analytics-stat');item.append(el('b',value),el('span',label));stats.append(item);
+ }
+ section.append(stats,el('p',`Успешность проверенных попыток: ${summary.pass_rate===null?'—':summary.pass_rate+'%'} · Средний результат: ${summary.average===null?'—':summary.average+'%'} · Сотрудников хотя бы с одним успешным тестом: ${summary.successful_employees}`,'fine'));
+ const label=el('label','Показать службу');label.htmlFor='analytics-service';const select=el('select');select.id=label.htmlFor;
+ for(const [id,name]of [['all','Все службы'],...data.services.map(s=>[s.id,s.name])]){const option=el('option',name);option.value=id;select.append(option);}
+ section.append(label,select);const detail=el('div');section.append(detail);
+ function ranking(parent,title,people,kind){
+  const card=el('section',undefined,'card ranking '+kind);card.append(el('h3',title));
+  if(!people.length)card.append(el('p','Пока нет сотрудников с такими результатами.','muted'));
+  for(const p of people){const row=el('div',undefined,'ranking-row'),copy=el('div');copy.append(el('strong',p.employee),el('p',`${p.position_name} · Тестов: ${p.tests} · Успешно: ${p.passed_tests}`,'fine'));row.append(copy,el('b',p.percent+'%'));card.append(row);}
+  parent.append(card);
+ }
+ function draw(){
+  detail.replaceChildren();const filtered=data.services.filter(s=>select.value==='all'||s.id===select.value);
+  const scroll=el('div',undefined,'card scroll'),table=el('table'),thead=el('thead'),tr=el('tr');
+  for(const text of ['Служба','Сотрудников¹','Завершено²','Успешно²','Ниже порога²','На проверке²','В процессе²','Успешность','Средний балл'])tr.append(el('th',text));thead.append(tr);table.append(thead);const body=el('tbody');
+  for(const s of filtered){const row=el('tr');for(const value of [s.name,s.employees,s.completed,s.passed,s.failed,s.pending,s.active,s.pass_rate===null?'—':s.pass_rate+'%',s.average===null?'—':s.average+'%'])row.append(el('td',value));body.append(row);}table.append(body);scroll.append(table);detail.append(scroll,el('p','¹ Уникальные ФИО среди завершивших. ² Количество попыток. Служба определяется по выбранной должности.','fine'));
+  const selected=select.value==='all'?data.overall:data.services.find(s=>s.id===select.value),ranks=el('div',undefined,'analytics-rankings');
+  ranking(ranks,`Высокие результаты · от ${data.pass_percent}%`,selected.strong,'strong-results');ranking(ranks,`Нужно повторное обучение · ниже ${data.pass_percent}%`,selected.weak,'weak-results');detail.append(ranks);
+ }
+ select.onchange=draw;draw();section.append(el('p','Рейтинг: до 5 сотрудников в каждой группе. Учитывается последняя полностью проверенная попытка по каждому тесту и должности; затем — доля правильных ответов по этим тестам. ФИО с разным регистром и лишними пробелами объединяются. При совпадении ФИО результаты могут объединяться. Это результаты тестирования, а не оценка работы сотрудника.','fine'));app.append(section);
+}
 async function dashboard(){
- const rows=await api('/api/admin/attempts');title('Результаты команды','Все аттракционы · Время указано по Москве');const header=el('div',undefined,'admin-head');header.append(el('p',`${rows.length} последних попыток · свободные ответы проверяются вручную`,'muted'));const link=el('a','Скачать все результаты · CSV','button');link.href='/api/admin/export';link.download='cpkio-results.csv';header.append(link);app.append(header);
+ const [rows,analytics]=await Promise.all([api('/api/admin/attempts'),api('/api/admin/analytics')]);title('Результаты команды','Все аттракционы · Время указано по Москве');const header=el('div',undefined,'admin-head');header.append(el('p',`${rows.length} последних попыток · свободные ответы проверяются вручную`,'muted'));const link=el('a','Скачать все результаты · CSV','button');link.href='/api/admin/export';link.download='cpkio-results.csv';header.append(link);app.append(header);renderAnalytics(analytics);
  if(!rows.length){app.append(el('div','Попыток пока нет. Передайте сотрудникам адрес сайта.','card empty'));return;}
  const scroll=el('div',undefined,'card scroll'),table=el('table'),head=el('tr');for(const t of ['Сотрудник','Должность','Аттракцион','Начало','Время','Статус','Результат','Проверка'])head.append(el('th',t));table.append(head);
  for(const a of rows){const tr=el('tr');for(const t of [a.employee,a.position_name,a.attraction_name,formatDate(a.started),duration(a.duration),!a.finished?'В процессе':a.timed_out?(a.pending?'Время истекло · на проверке':'Время истекло'):a.pending?'Ожидает проверки':'Проверено',a.finished?`${a.correct}/${a.evaluated}`:'—'])tr.append(el('td',t));const cell=el('td');if(a.finished)cell.append(button(a.pending?`Проверить (${a.pending})`:'Открыть',()=>review(a.id),'quiet'));tr.append(cell);table.append(tr);}scroll.append(table);app.append(scroll);

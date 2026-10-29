@@ -120,6 +120,50 @@ def summary(a):
     return dict(correct=correct,evaluated=evaluated,pending=pending,total=len(qs),
                 percent=round(correct/evaluated*100) if evaluated else None)
 
+# Analytics uses all attempts; the dashboard's recent-attempt list is bounded separately.
+PASS_PERCENT = 80
+SERVICES = {'operator': 'Служба сервиса · операторы', 'mechanic': 'Служба эксплуатации · механики',
+            'electrician': 'Служба энергетики · электрики', 'cashier': 'Служба кассиров'}
+
+def analytics(rows):
+    def identity(a):
+        return ' '.join(a['employee'].split()).casefold()
+
+    def aggregate(items):
+        completed = [a for a in items if a['finished'] is not None]
+        checked = [(a, summary(a)) for a in completed]
+        final = [(a, z) for a, z in checked if not z['pending']]
+        passed = [(a, z) for a, z in final if z['total'] and z['correct'] * 100 >= PASS_PERCENT * z['total']]
+        # A later pending attempt does not replace an already verified result.
+        latest = {}
+        for a, z in final:
+            key = (identity(a), a['position'], a['attraction'])
+            if key not in latest or (a['started'], a['id']) > (latest[key][0]['started'], latest[key][0]['id']):
+                latest[key] = (a, z)
+        people = {}
+        for a, z in latest.values():
+            key = (identity(a), a['position'])
+            person = people.setdefault(key, dict(employee=' '.join(a['employee'].split()), position=a['position'],
+                position_name=POSITIONS.get(a['position'], a['position']), correct=0, total=0, tests=0, passed_tests=0))
+            person['correct'] += z['correct']; person['total'] += z['total']; person['tests'] += 1
+            person['passed_tests'] += bool(z['total'] and z['correct'] * 100 >= PASS_PERCENT * z['total'])
+        ranked = list(people.values())
+        for person in ranked:
+            person['percent'] = round(person['correct'] / person['total'] * 100, 1) if person['total'] else 0
+        ranked.sort(key=lambda p: (-p['percent'], -p['tests'], p['employee'].casefold(), p['position']))
+        strong = [p for p in ranked if p['percent'] >= PASS_PERCENT][:5]
+        weak = sorted([p for p in ranked if p['percent'] < PASS_PERCENT], key=lambda p: (p['percent'], p['employee'].casefold()))[:5]
+        return dict(attempts=len(items), completed=len(completed), active=len(items)-len(completed),
+            employees=len({identity(a) for a in completed}), verified=len(final), passed=len(passed),
+            failed=len(final)-len(passed), pending=len(completed)-len(final),
+            successful_employees=len({identity(a) for a, z in passed}),
+            pass_rate=round(len(passed)/len(final)*100, 1) if final else None,
+            average=round(sum(z['correct']/z['total']*100 for a,z in final if z['total'])/len(final), 1) if final else None,
+            strong=strong, weak=weak)
+
+    return dict(pass_percent=PASS_PERCENT, overall=aggregate(rows),
+        services=[dict(id=p, name=name, **aggregate([a for a in rows if a['position']==p])) for p,name in SERVICES.items()])
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'CPKIO'
     def log_message(self, *_):
@@ -178,6 +222,10 @@ class Handler(BaseHTTPRequestHandler):
             s=self.require()
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE session=? ORDER BY started DESC LIMIT 1',(s['token'],)).fetchone()
             return self.send(self.attempt_view(a) if a else None)
+        if path=='/api/admin/analytics':
+            self.require(True)
+            with db() as c: rows=c.execute('SELECT * FROM attempts').fetchall()
+            return self.send(analytics(rows))
         if path=='/api/admin/attempts':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC LIMIT 1000').fetchall()

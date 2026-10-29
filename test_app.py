@@ -58,6 +58,15 @@ class TestingSite(unittest.TestCase):
         self.assertEqual(self.request('/api/logout',{},employee)[0],200)
         self.assertEqual(self.request('/api/current',session=employee)[0],403)
 
+    def test_analytics_access_and_review_updates(self):
+        employee=self.login();admin=self.login('admin')
+        self.assertEqual(self.request('/api/admin/analytics')[0],403)
+        self.assertEqual(self.request('/api/admin/analytics',session=employee)[0],403)
+        status,data,_=self.request('/api/admin/analytics',session=admin)
+        self.assertEqual(status,200);self.assertEqual(len(data['services']),4)
+        self.assertEqual(data['pass_percent'],80)
+        self.assertEqual(data['overall']['completed'],data['overall']['passed']+data['overall']['failed']+data['overall']['pending'])
+
     def test_ticket_and_authoritative_bank(self):
         self.assertEqual(len(app.QUESTIONS),30)
         self.assertIn('закрыть посадочные модули',app.QUESTIONS[19]['options'][0]['text'])
