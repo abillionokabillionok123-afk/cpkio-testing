@@ -98,3 +98,7 @@ header .quiet{padding:7px 11px}
 .position-choice:has(img[src="/role-cleaner.jpg"]) img{object-position:65% center}
 
 .option-copy{min-width:0;display:flex;flex-direction:column;gap:10px;flex:1}.option-photo{display:block;width:100%;max-width:320px;height:100px;border-radius:8px;overflow:hidden;background:#edf3ef}
+
+/* Align role titles, counts and action rows across all cards. */
+.welcome-selection .position-copy strong{display:flex;align-items:center;justify-content:center;min-height:2.6em;line-height:1.3;width:100%}
+.welcome-selection .role-cta{line-height:22px;min-height:48px;display:flex;align-items:center;justify-content:center;margin-top:auto}

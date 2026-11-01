@@ -17,9 +17,9 @@ class InitialOperatorTests(TestingSite):
   session=self.login();status,current,_=self.request('/api/start',dict(attraction='initial-operator'),session)
   self.assertEqual(status,200);self.assertEqual(current['version'],bank['version']);self.assertTrue(599<=current['remaining']<=600)
   aid=current['id'];saved=self.request('/api/current',session=session)[1];self.assertEqual(saved['id'],aid);self.assertEqual(saved['deadline'],current['deadline'])
-  for i in range(10):
+  for i in range(15):
    q=current['question'];self.assertNotIn('answer',q);self.assertNotIn('criteria',q);self.assertNotIn('source',q)
-   answer=qs[q['id']]['answer'] if i<9 else next(o['id'] for o in q['options'] if o['id']!=qs[q['id']]['answer'])
+   answer=qs[q['id']]['answer'] if i<14 else next(o['id'] for o in q['options'] if o['id']!=qs[q['id']]['answer'])
    status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),session);self.assertEqual(status,200)
-  self.assertTrue(current['finished']);self.assertEqual((current['correct'],current['evaluated'],current['pending'],current['percent']),(9,10,0,90))
-  for _ in range(50):self.assertEqual(len(set(app.ticket('initial-operator'))),10)
+  self.assertTrue(current['finished']);self.assertEqual((current['correct'],current['evaluated'],current['pending'],current['percent']),(14,15,0,93))
+  for _ in range(50):self.assertEqual(len(set(app.ticket('initial-operator'))),15)

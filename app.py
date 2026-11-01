@@ -96,17 +96,17 @@ def digest(token):
 
 def ticket(attraction='seventh-heaven', position='operator'):
     if attraction == 'cleaner-basics':
-        return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], len(CLEANER['questions']))
+        return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], 15)
     if attraction == 'initial-operator':
         bank = bank_for(attraction, position)
-        return secrets.SystemRandom().sample([q['id'] for q in bank['questions']], 10)
+        return secrets.SystemRandom().sample([q['id'] for q in bank['questions']], 15)
     bank = bank_for(attraction, position)
     closed = [q['id'] for q in bank['questions'] if q['options']]
     opened = [q['id'] for q in bank['questions'] if not q['options']]
     rng = secrets.SystemRandom()
     required_closed = [1, 3] if position == 'operator' and attraction == 'russian-coaster' else []
     required_open = [29] if position == 'operator' and attraction == 'seventh-heaven' else []
-    return required_closed + rng.sample([i for i in closed if i not in required_closed], 8-len(required_closed)) + required_open + rng.sample([i for i in opened if i not in required_open], 2-len(required_open))
+    return required_closed + rng.sample([i for i in closed if i not in required_closed], 13-len(required_closed)) + required_open + rng.sample([i for i in opened if i not in required_open], 2-len(required_open))
 
 def public_question(q):
     return {k: q[k] for k in ('id','question','options','image','image_caption') if k in q}
@@ -215,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
-            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=len(CLEANER['questions']) if k=='cleaner-basics' else 10,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
+            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=15,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):

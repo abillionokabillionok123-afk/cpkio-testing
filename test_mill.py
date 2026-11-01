@@ -12,12 +12,12 @@ class MillTests(TestingSite):
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
    status,current,_=self.request('/api/start',dict(attraction='mill'),session)
    self.assertEqual(status,200);self.assertTrue(599 <= current['remaining'] <= 600)
-   for _ in range(10):
+   for _ in range(15):
     q=current['question'];self.assertNotIn('answer',q);self.assertNotIn('criteria',q)
     if q.get('image'):
      c=http.client.HTTPConnection('127.0.0.1',self.port);c.request('GET',q['image']);r=c.getresponse();self.assertEqual(r.status,200);self.assertEqual(r.getheader('Content-Type'),'image/jpeg');self.assertTrue(r.read().startswith(b'\xff\xd8'));c.close()
     status,current,_=self.request('/api/answer',dict(attempt=current['id'],question=q['id'],answer=qs[q['id']]['answer'] if q['options'] else 'Ответ специалиста'),session)
     self.assertEqual(status,200)
-   self.assertEqual((current['correct'],current['pending']),(8,2))
-   self.assertEqual(len(current['details']),10)
+   self.assertEqual((current['correct'],current['pending']),(13,2))
+   self.assertEqual(len(current['details']),15)
   c=http.client.HTTPConnection('127.0.0.1',self.port);c.request('GET','/question-images/../../app.py');r=c.getresponse();self.assertEqual(r.status,404);r.read();c.close()
