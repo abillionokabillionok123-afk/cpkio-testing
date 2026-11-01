@@ -32,7 +32,7 @@ COASTER_TECHNICAL_BANKS = {position: json.loads((ROOT / ('coaster-' + position +
 MILL_TECHNICAL_BANKS = {position: json.loads((ROOT / ('mill-' + position + '.json')).read_text())
                         for position in ('mechanic', 'electrician')}
 TECHNICAL_BY_ATTRACTION = {'seventh-heaven': TECHNICAL_BANKS, 'russian-coaster': COASTER_TECHNICAL_BANKS, 'mill': MILL_TECHNICAL_BANKS, 'drop-tower': TOWER_BANKS}
-QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')} | {q['image'] for q in INITIAL_OPERATOR['questions'] if q.get('image')} | {q['image'] for q in CLEANER['questions'] if q.get('image')}
+QUESTION_IMAGES = {q['image'] for banks in TECHNICAL_BY_ATTRACTION.values() for bank in banks.values() for q in bank['questions'] if q.get('image')} | {q['image'] for q in INITIAL_OPERATOR['questions'] if q.get('image')} | {q['image'] for q in CLEANER['questions'] if q.get('image')} | {q['image'] for q in CASHIER['questions'] if q.get('image')}
 
 def available_positions(attraction):
     if attraction == 'cleaner-basics': return ['cleaner']

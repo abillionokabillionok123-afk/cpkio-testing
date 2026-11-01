@@ -5,7 +5,7 @@ class CashierTests(TestingSite):
  def test_cashier_access_and_scoring(self):
   status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
   counts={p:sum(p in m['positions'] for m in modules) for p in app.POSITIONS}
-  self.assertEqual(counts,dict(operator=5,mechanic=4,electrician=4,cashier=1))
+  self.assertEqual(counts,dict(operator=5,mechanic=4,electrician=4,cashier=1,cleaner=1))
   for role in app.POSITIONS:
    status,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка раздела кассиров',position=role))
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
@@ -14,7 +14,7 @@ class CashierTests(TestingSite):
    self.assertEqual(self.request('/api/start',dict(attraction='mill',position='operator'),session)[0],400)
    status,current,_=self.request('/api/start',dict(attraction='cashier-basics'),session);self.assertEqual(status,200)
    self.assertEqual(current['position'],'cashier');self.assertTrue(599<=current['remaining']<=600)
-   qs={q['id']:q for q in app.CASHIER['questions']};self.assertEqual(len(qs),30)
+   qs={q['id']:q for q in app.CASHIER['questions']};self.assertEqual(len(qs),42)
    aid=current['id']
    for _ in range(10):
     q=current['question'];self.assertNotIn('answer',q);self.assertTrue(q['id'].startswith('CA-'))

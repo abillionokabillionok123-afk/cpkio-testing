@@ -96,3 +96,5 @@ header .quiet{padding:7px 11px}
 
 @media(min-width:1100px){.welcome-selection .position-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .position-choice:has(img[src="/role-cleaner.jpg"]) img{object-position:65% center}
+
+.option-copy{min-width:0;display:flex;flex-direction:column;gap:10px;flex:1}.option-photo{display:block;width:100%;max-width:320px;height:100px;border-radius:8px;overflow:hidden;background:#edf3ef}

@@ -75,10 +75,16 @@ function questionImage(parent,q){
  const zoom=button('Увеличить схему / фото',()=>{const d=el('dialog',undefined,'image-dialog'),full=el('img');full.src=q.image;full.alt=img.alt;d.append(button('Закрыть ×',()=>d.close(),'quiet'),full,el('p',img.alt,'fine'));d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();});
  img.onclick=()=>zoom.click();figure.append(img,el('figcaption',img.alt,'fine'),zoom);parent.append(figure);
 }
+function optionPhoto(option){
+ if(!option.image)return null;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),region=option.image_region||[0,0,1,1];
+ svg.setAttribute('viewBox',region.join(' '));svg.setAttribute('class','option-photo');svg.setAttribute('aria-hidden','true');
+ const img=document.createElementNS(svg.namespaceURI,'image');img.setAttribute('href',option.image);img.setAttribute('width','1');img.setAttribute('height','1');img.setAttribute('preserveAspectRatio','none');svg.append(img);return svg;
+}
 function renderAttempt(){
  document.body.classList.remove('home-background');stopTimer();if(attempt.finished)return result();app.innerHTML='';const wrap=el('section',undefined,'test-wrap');const top=el('div',undefined,'test-top');top.append(el('span',attempt.attraction_name+' · Проверка знаний'),el('span',`${attempt.answered+1} из ${attempt.total}`));const progress=el('div',undefined,'progress'),fill=el('span');fill.style.width=(attempt.answered/attempt.total*100)+'%';progress.append(fill);
  const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));questionImage(card,q);let answerBox;
- if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;label.append(radio,el('b',o.id),el('span',o.text));card.append(label);}}
+ if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;const copy=el('span',undefined,'option-copy');copy.append(el('span',o.text));const photo=optionPhoto(o);if(photo)copy.append(photo);label.append(radio,el('b',o.id),copy);card.append(label);}}
  else{const label=el('label','Ваши действия');label.htmlFor='free-answer';answerBox=el('textarea');answerBox.id='free-answer';answerBox.maxLength=4000;answerBox.required=true;answerBox.placeholder='Опишите действия своими словами…';card.append(label,answerBox,el('p','Ответ проверит руководитель по критериям банка вопросов.','fine'));}
  const toolbar=el('div',undefined,'toolbar');toolbar.append(el('span','Ответы сохраняются после отправки','fine'));const submit=el('button',attempt.answered===attempt.total-1?'Завершить проверку →':'Сохранить и продолжить →');submit.type='submit';toolbar.append(submit);card.append(toolbar);card.onsubmit=e=>{e.preventDefault();action(async()=>{const answer=answerBox?answerBox.value:new FormData(card).get('answer');attempt=await api('/api/answer',{attempt:attempt.id,question:q.id,answer});renderAttempt();window.scrollTo(0,0);},submit);};const clock=el('div','','test-timer');clock.setAttribute('role','timer');clock.setAttribute('aria-label','Оставшееся время');
  const end=performance.now()+attempt.remaining*1000;let syncing=false;
