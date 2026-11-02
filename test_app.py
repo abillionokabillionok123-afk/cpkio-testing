@@ -85,6 +85,27 @@ class TestingSite(unittest.TestCase):
         service=next(s for s in data['services'] if s['id']=='cleaner');self.assertGreaterEqual(service['passed'],1)
         self.assertEqual(self.request('/api/start',dict(attraction='cleaner-basics'),self.login())[0],400)
 
+    def test_delete_result_security_and_consistency(self):
+        employee=self.login();admin=self.login('admin')
+        active=self.request('/api/start',dict(attraction='initial-operator'),employee)[1]
+        aid=active['id'];payload=dict(attempt=aid,confirmation=aid)
+        self.assertEqual(self.request('/api/admin/delete-attempt',payload,employee)[0],403)
+        self.assertEqual(self.request('/api/admin/delete-attempt',payload,admin,csrf=False)[0],403)
+        self.assertEqual(self.request('/api/admin/delete-attempt',payload,admin)[0],400)
+        for i in range(15):
+            q=active['question'];active=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=q['options'][0]['id']),employee)[1]
+        other=self.request('/api/start',dict(attraction='mill'),employee)[1]
+        with app.db() as c:c.execute('INSERT INTO audit VALUES(?,?,?,?,?)',(1,aid,1,0,'Тестовая запись'))
+        before=self.request('/api/admin/analytics',session=admin)[1]['overall']['completed']
+        self.assertEqual(self.request('/api/admin/delete-attempt',dict(attempt=aid,confirmation='wrong'),admin)[0],400)
+        self.assertEqual(self.request('/api/admin/delete-attempt',payload,admin)[0],200)
+        self.assertEqual(self.request('/api/admin/attempt/'+aid,session=admin)[0],404)
+        self.assertEqual(self.request('/api/admin/delete-attempt',payload,admin)[0],400)
+        after=self.request('/api/admin/analytics',session=admin)[1]['overall']['completed'];self.assertEqual(after,before-1)
+        with app.db() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM audit WHERE attempt=?',(aid,)).fetchone()[0],0)
+            self.assertIsNotNone(c.execute('SELECT id FROM attempts WHERE id=?',(other['id'],)).fetchone())
+
     def test_ticket_and_authoritative_bank(self):
         self.assertEqual(len(app.QUESTIONS),30)
         self.assertIn('закрыть посадочные модули',app.QUESTIONS[19]['options'][0]['text'])

@@ -364,6 +364,19 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('UPDATE attempts SET answers=?,finished=? WHERE id=?',(json.dumps(ans,ensure_ascii=False),finished,a['id']))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(a['id'],)).fetchone()
             return self.send(self.attempt_view(a))
+        if path=='/api/admin/delete-attempt':
+            if s['role']!='admin':raise PermissionError('Нет доступа')
+            aid=p.get('attempt')
+            if not isinstance(aid,str) or not aid or p.get('confirmation')!=aid:
+                raise ValueError('Подтвердите удаление выбранного результата')
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+                if not a:raise ValueError('Результат уже удалён или не найден')
+                if a['finished'] is None:raise ValueError('Нельзя удалить незавершённую попытку')
+                c.execute('DELETE FROM audit WHERE attempt=?',(aid,))
+                c.execute('DELETE FROM attempts WHERE id=?',(aid,))
+            return self.send({'ok':True})
         if path=='/api/admin/review':
             if s['role']!='admin':raise PermissionError('Нет доступа')
             if type(p.get('score')) is not int or p['score'] not in (0,1):raise ValueError('Балл должен быть 0 или 1')
