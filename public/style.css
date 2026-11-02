@@ -132,3 +132,5 @@ body:has(.survey-journey) main>.eyebrow{display:none}
 body:has(.survey-identity),body:has(.survey-identity) input,body:has(.survey-identity) button{font-family:Arial,Helvetica,sans-serif}
 body:has(.survey-journey){min-height:100vh}
 @media(max-width:700px){body:has(.module-selection){background-attachment:scroll}}
+
+body:has(.module-selection) footer{display:none}
