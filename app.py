@@ -13,6 +13,21 @@ COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
 CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
+CASHIER_PRICES = json.loads((ROOT / 'cashier-prices.json').read_text())
+def price_questions():
+    questions=[]
+    for n,item in enumerate(CASHIER_PRICES['items']):
+        price=item['price']
+        values=[price,price+100,max(1,price-50)]
+        shift=n%3;values=values[shift:]+values[:shift]
+        options=[dict(id='АБВ'[i],text=str(value)+' руб.') for i,value in enumerate(values)]
+        questions.append(dict(id=item['id'],question='Какова стоимость по прайсу: '+item['name']+' — '+item['category']+'?',
+            options=options,answer=next(o['id'] for o,v in zip(options,values) if v==price),criteria='',
+            source=CASHIER_PRICES['source']+' · таблица '+str(item['source_table'])+', строка '+str(item['source_row'])+' · '+CASHIER_PRICES['version']))
+    return questions
+PRICE_QUESTIONS = price_questions()
+CASHIER_FULL = dict(version=CASHIER['version']+'+'+CASHIER_PRICES['version'],questions=CASHIER['questions']+PRICE_QUESTIONS)
+
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
 MODULES = {
@@ -22,7 +37,7 @@ MODULES = {
     'seventh-heaven': dict(name='Седьмое небо', bank=BANK),
     'russian-coaster': dict(name='Русские горки', bank=COASTER),
     'mill': dict(name='Мельница', bank=MILL),
-    'cashier-basics': dict(name='Работа кассира-операциониста', bank=CASHIER),
+    'cashier-basics': dict(name='Работа кассира-операциониста', bank=CASHIER_FULL),
 }
 TECHNICAL_BANKS = {position: json.loads((ROOT / ('seventh-' + position + '.json')).read_text())
                    for position in ('mechanic', 'electrician')}
@@ -43,7 +58,7 @@ def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
     if position == 'cleaner': return CLEANER
-    if position == 'cashier': return CASHIER
+    if position == 'cashier': return CASHIER_FULL
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
@@ -95,6 +110,11 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 def ticket(attraction='seventh-heaven', position='operator'):
+    if attraction == 'cashier-basics':
+        bank_for(attraction, position)
+        rng=secrets.SystemRandom()
+        main=rng.sample([q['id'] for q in CASHIER['questions'] if q['options']],13)+rng.sample([q['id'] for q in CASHIER['questions'] if not q['options']],2)
+        return main+rng.sample([q['id'] for q in PRICE_QUESTIONS],15)
     if attraction == 'cleaner-basics':
         return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], 15)
     if attraction == 'initial-operator':
@@ -215,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
-            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=15,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
+            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=30 if k=='cashier-basics' else 15,price_questions=len(PRICE_QUESTIONS) if k=='cashier-basics' else 0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):

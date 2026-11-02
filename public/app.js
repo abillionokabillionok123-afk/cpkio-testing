@@ -15,13 +15,13 @@ function chooseModule(){
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p',auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'В каждом билете 15 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 13 тестовых вопросов и 2 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const f=el('form',undefined,'card');f.append(el('p',auth.position==='cashier'?'В билете 30 вопросов: 15 из основного банка (13 тестовых и 2 ситуации) и 15 по прайсу. Время — 10 минут. Ответы на ситуации проверяет руководитель. Неотправленные ответы после истечения времени получают 0 баллов.':auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'В каждом билете 15 вопросов, время прохождения — 10 минут. Первичная аттестация проверяется автоматически. В тестах по аттракционам и для кассиров: 13 тестовых вопросов и 2 практические ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
  const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
   const icon=el('span',m.id==='initial-operator'?'✓':m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
-  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.questions_by_position[auth.position]} вопросов в банке · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
+  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.id==='cashier-basics'?m.main_questions+' основных + '+m.price_questions+' по прайсу':m.questions_by_position[auth.position]+' вопросов в банке'} · ${m.ticket_count} в билете · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
   choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
  f.append(grid,submit);
@@ -46,7 +46,7 @@ function login(selectedPosition){
  }else{
   panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
   const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
-  f.append(el('p',selectedPosition==='cleaner'?'15 вопросов · 30 минут · автопроверка':'15 вопросов · 10 минут на каждый тест','fine'));
+  f.append(el('p',selectedPosition==='cashier'?'30 вопросов · 15 из банка + 15 по прайсу · 10 минут':selectedPosition==='cleaner'?'15 вопросов · 30 минут · автопроверка':'15 вопросов · 10 минут на каждый тест','fine'));
   const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit,el('p','ФИО, должность и ответы сохраняются для проверки руководителем.','fine'));
   f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position:selectedPosition});document.getElementById('logout').hidden=false;attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();},submit);};panel.append(f);
  }
@@ -55,7 +55,7 @@ function login(selectedPosition){
 function legacyLogin(){
  stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
  intro.append(el('div','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
- const features=el('div',undefined,'feature-grid');for(const [a,b]of[['15','вопросов в билете'],['13 + 2','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
+ const features=el('div',undefined,'feature-grid');for(const [a,b]of[['15 / 30','вопросов в билете'],['13 + 2','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
  const f=el('form',undefined,'card');f.append(el('span',admin?'Раздел руководителя':'Проверка знаний · 3 аттракциона','pill'),el('h2',admin?'Вход руководителя':'Начать проверку'),el('p',admin?'Войдите с паролем администратора.':'Вопросы выдаются по одному. Результат и разбор появятся после завершения.','muted'));
  let name,position,pass;
  if(admin){pass=input(f,'Пароль руководителя','password','password');pass.autocomplete='current-password';}

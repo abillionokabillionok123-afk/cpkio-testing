@@ -1,0 +1,430 @@
+{
+  "version": "prices-fdc29abd75c9",
+  "source": "прайс для теста.docx",
+  "items": [
+    {
+      "id": "PRICE-0f219703d2c8",
+      "name": "Колесо обозрения Звезда Сталинграда",
+      "category": "Общий",
+      "price": 1000,
+      "source_table": 1,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-11dac535e97c",
+      "name": "Аркадные аттракционы",
+      "category": "Шарики, ведра, черепашки, дартс",
+      "price": 300,
+      "source_table": 1,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-3fd65fd16799",
+      "name": "Аркадные аттракционы",
+      "category": "Колесо удачи",
+      "price": 300,
+      "source_table": 1,
+      "source_row": 4
+    },
+    {
+      "id": "PRICE-86599a9b4854",
+      "name": "Аркадные аттракционы",
+      "category": "Тир",
+      "price": 300,
+      "source_table": 1,
+      "source_row": 5
+    },
+    {
+      "id": "PRICE-a56fb019cf4e",
+      "name": "Беспроигрышные аркадные игры",
+      "category": "Шарики",
+      "price": 1200,
+      "source_table": 1,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-b5e97ff4f4e7",
+      "name": "Беспроигрышные аркадные игры",
+      "category": "Ведра",
+      "price": 1200,
+      "source_table": 1,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-ec46e3b62c35",
+      "name": "Беспроигрышные аркадные игры",
+      "category": "Черепашки",
+      "price": 1200,
+      "source_table": 1,
+      "source_row": 8
+    },
+    {
+      "id": "PRICE-061036e6bf18",
+      "name": "Беспроигрышные аркадные игры",
+      "category": "Тир",
+      "price": 1200,
+      "source_table": 1,
+      "source_row": 9
+    },
+    {
+      "id": "PRICE-00583dcd8d14",
+      "name": "Велопрокат",
+      "category": "Одноместный",
+      "price": 200,
+      "source_table": 1,
+      "source_row": 10
+    },
+    {
+      "id": "PRICE-1c0502abc193",
+      "name": "Велопрокат",
+      "category": "Двухместный",
+      "price": 250,
+      "source_table": 1,
+      "source_row": 11
+    },
+    {
+      "id": "PRICE-026bb350349e",
+      "name": "Затерянный мир",
+      "category": "Взрослый",
+      "price": 500,
+      "source_table": 2,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-241fc86f5b61",
+      "name": "Затерянный мир",
+      "category": "Детский",
+      "price": 400,
+      "source_table": 2,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-28332c02a3ee",
+      "name": "Деревня «Альпаково»",
+      "category": "Взрослый",
+      "price": 800,
+      "source_table": 2,
+      "source_row": 4
+    },
+    {
+      "id": "PRICE-b9fdebd0902d",
+      "name": "Деревня «Альпаково»",
+      "category": "Детский",
+      "price": 600,
+      "source_table": 2,
+      "source_row": 5
+    },
+    {
+      "id": "PRICE-201b4ce49d32",
+      "name": "Деревня «Альпаково»",
+      "category": "Групповой",
+      "price": 400,
+      "source_table": 2,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-7029401391a1",
+      "name": "Деревня «Альпаково»",
+      "category": "Морковь",
+      "price": 150,
+      "source_table": 2,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-b2d941468c93",
+      "name": "Стеклянная карусель",
+      "category": "Общий",
+      "price": 250,
+      "source_table": 3,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-868b56b3b7a0",
+      "name": "Свадебная карусель",
+      "category": "Общий",
+      "price": 400,
+      "source_table": 3,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-75098c75c666",
+      "name": "Прыжок вокруг",
+      "category": "Общий",
+      "price": 350,
+      "source_table": 3,
+      "source_row": 4
+    },
+    {
+      "id": "PRICE-37c0a7e6c8e7",
+      "name": "Подводная лодка",
+      "category": "Общий",
+      "price": 250,
+      "source_table": 3,
+      "source_row": 5
+    },
+    {
+      "id": "PRICE-f8a81a84ba93",
+      "name": "Путешествие в Париж",
+      "category": "Общий",
+      "price": 250,
+      "source_table": 3,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-d573b7f70ea0",
+      "name": "Шары",
+      "category": "Общий",
+      "price": 400,
+      "source_table": 3,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-cc6e9eb66455",
+      "name": "Гусеница",
+      "category": "Общий",
+      "price": 450,
+      "source_table": 3,
+      "source_row": 8
+    },
+    {
+      "id": "PRICE-bd88c3b3d6a3",
+      "name": "Отважный капитан",
+      "category": "Общий",
+      "price": 350,
+      "source_table": 3,
+      "source_row": 9
+    },
+    {
+      "id": "PRICE-c5de5bb4a93d",
+      "name": "Катамараны",
+      "category": "10 минут",
+      "price": 350,
+      "source_table": 3,
+      "source_row": 10
+    },
+    {
+      "id": "PRICE-7c45e933838f",
+      "name": "Рыбалка",
+      "category": "Общий",
+      "price": 350,
+      "source_table": 3,
+      "source_row": 11
+    },
+    {
+      "id": "PRICE-21b6fca58e6b",
+      "name": "Акваферма",
+      "category": "Общий",
+      "price": 150,
+      "source_table": 3,
+      "source_row": 12
+    },
+    {
+      "id": "PRICE-09d0e43d4922",
+      "name": "Экскурсионный поезд",
+      "category": "Общий",
+      "price": 300,
+      "source_table": 3,
+      "source_row": 13
+    },
+    {
+      "id": "PRICE-73f1b94d7d42",
+      "name": "Абонемент детство 60 мин",
+      "category": "Общий билет",
+      "price": 800,
+      "source_table": 4,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-2186d60c96e9",
+      "name": "Абонемент детство (безлимит по времени)",
+      "category": "Общий билет",
+      "price": 1000,
+      "source_table": 4,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-f4bc02317796",
+      "name": "Большой автодром",
+      "category": "Общий",
+      "price": 350,
+      "source_table": 6,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-f8d00ad845b4",
+      "name": "Брейк-данс",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 6,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-3336e881c5ba",
+      "name": "Ниагара",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 6,
+      "source_row": 4
+    },
+    {
+      "id": "PRICE-74374cc98a80",
+      "name": "Седьмое небо",
+      "category": "Общий",
+      "price": 650,
+      "source_table": 6,
+      "source_row": 5
+    },
+    {
+      "id": "PRICE-afb12a89c16d",
+      "name": "Большой маятник",
+      "category": "Общий",
+      "price": 600,
+      "source_table": 6,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-798142facda3",
+      "name": "Мельница",
+      "category": "Общий",
+      "price": 650,
+      "source_table": 6,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-221e46c2594f",
+      "name": "Башня свободного падения",
+      "category": "Общий",
+      "price": 700,
+      "source_table": 6,
+      "source_row": 8
+    },
+    {
+      "id": "PRICE-705c381d2285",
+      "name": "Русские горки",
+      "category": "Общий",
+      "price": 900,
+      "source_table": 6,
+      "source_row": 9
+    },
+    {
+      "id": "PRICE-61542c3e3895",
+      "name": "Вращающаяся вышка",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 7,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-e4c46770cb0b",
+      "name": "Диско",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 7,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-0380c884de57",
+      "name": "Пиратский корабль",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 7,
+      "source_row": 4
+    },
+    {
+      "id": "PRICE-1bd97f2a8c8e",
+      "name": "Прыгающая машина",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 7,
+      "source_row": 5
+    },
+    {
+      "id": "PRICE-2df82866f338",
+      "name": "Прыжок в небо",
+      "category": "Общий",
+      "price": 600,
+      "source_table": 7,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-e1515932ce23",
+      "name": "Цепочная карусель",
+      "category": "Общий",
+      "price": 500,
+      "source_table": 7,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-15feb963fcfc",
+      "name": "Канатный парк",
+      "category": "30 минут",
+      "price": 350,
+      "source_table": 8,
+      "source_row": 2
+    },
+    {
+      "id": "PRICE-e5183b051229",
+      "name": "Канатный парк",
+      "category": "60 минут",
+      "price": 450,
+      "source_table": 8,
+      "source_row": 3
+    },
+    {
+      "id": "PRICE-b019e626186f",
+      "name": "Скейт-парк",
+      "category": "120 минут",
+      "price": 350,
+      "source_table": 8,
+      "source_row": 6
+    },
+    {
+      "id": "PRICE-70e4d75c78f6",
+      "name": "Скейт-парк",
+      "category": "АРЕНДА ШЛЕМА",
+      "price": 150,
+      "source_table": 8,
+      "source_row": 7
+    },
+    {
+      "id": "PRICE-eabd856169d2",
+      "name": "Скейт-парк АРЕНДА ВЕЛОСИПЕДА/САМОКАТА",
+      "category": "60 минут",
+      "price": 300,
+      "source_table": 8,
+      "source_row": 8
+    },
+    {
+      "id": "PRICE-dcc52d41bdfc",
+      "name": "Батуты комплекса “Сафари”",
+      "category": "30 минут",
+      "price": 350,
+      "source_table": 8,
+      "source_row": 9
+    },
+    {
+      "id": "PRICE-5b5a0a06fc67",
+      "name": "Батуты комплекса “Сафари”",
+      "category": "60 минут",
+      "price": 550,
+      "source_table": 8,
+      "source_row": 10
+    },
+    {
+      "id": "PRICE-1bdef7783b30",
+      "name": "Батут «Осьминог» или Батут «Галактика»",
+      "category": "30 минут",
+      "price": 350,
+      "source_table": 8,
+      "source_row": 11
+    },
+    {
+      "id": "PRICE-b0ea253aef2a",
+      "name": "Батут «Осьминог» или Батут «Галактика»",
+      "category": "60 минут",
+      "price": 550,
+      "source_table": 8,
+      "source_row": 12
+    }
+  ]
+}
