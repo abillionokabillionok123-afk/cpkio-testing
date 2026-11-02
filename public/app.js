@@ -16,16 +16,18 @@ function chooseModule(){
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
  const f=el('form',undefined,'card');f.append(el('p',auth.position==='cashier'?'В билете 30 вопросов: 15 из основного банка (13 тестовых и 2 ситуации) и 15 по прайсу. Время — 10 минут. Ответы на ситуации проверяет руководитель. Неотправленные ответы после истечения времени получают 0 баллов.':auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
- const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
+ const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null,opening=false;const choices=[];
  const submit=el('button','Продолжить →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
   const icon=el('span',m.id==='initial-operator'?'✓':m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
   choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.id==='cashier-basics'?m.main_questions+' основных + '+m.price_questions+' по прайсу':m.questions_by_position[auth.position]+' вопросов в банке'} · ${m.ticket_count} в билете · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
-  choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
+  choice.ondblclick=e=>{e.preventDefault();openSelected(m.id);};
+  choice.onclick=()=>{if(opening)return;selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
  f.append(grid,submit);
- f.onsubmit=e=>{e.preventDefault();if(!selected)return;action(async()=>{await questionnaireForm(selected);},submit);};app.append(f);
+ async function openSelected(id){if(opening||!id)return;opening=true;for(const choice of choices)choice.disabled=true;try{await action(async()=>{await questionnaireForm(id);},submit);}finally{opening=false;for(const choice of choices)choice.disabled=false;}}
+ f.onsubmit=e=>{e.preventDefault();openSelected(selected);};app.append(f);
 }
 async function questionnaireForm(attraction){
  const status=await api('/api/questionnaire-status');
