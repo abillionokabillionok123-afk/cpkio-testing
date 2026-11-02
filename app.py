@@ -12,6 +12,7 @@ QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
 MILL = json.loads((ROOT / 'mill.json').read_text())
 CASHIER = json.loads((ROOT / 'cashier.json').read_text())
+LAGUNA = json.loads((ROOT / 'laguna.json').read_text())
 CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 CASHIER_PRICES = json.loads((ROOT / 'cashier-prices.json').read_text())
 def price_questions():
@@ -31,6 +32,7 @@ CASHIER_FULL = dict(version=CASHIER['version']+'+'+CASHIER_PRICES['version'],que
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
 MODULES = {
+    'laguna': dict(name='Ледовый каток Лагуна', bank=LAGUNA),
     'cleaner-basics': dict(name='Стандарты работы уборщика территории', bank=CLEANER),
     'drop-tower': dict(name='Башня падения', bank=TOWER_BANKS['operator']),
     'initial-operator': dict(name='Первичная аттестация оператора-контролёра', bank=INITIAL_OPERATOR),
@@ -110,6 +112,12 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 def ticket(attraction='seventh-heaven', position='operator'):
+    if attraction == 'laguna':
+        bank=bank_for(attraction, position)
+        closed=[q['id'] for q in bank['questions'] if q['options']]
+        opened=[q['id'] for q in bank['questions'] if not q['options']]
+        rng=secrets.SystemRandom()
+        return rng.sample(closed,len(closed))+rng.sample(opened,len(opened))
     if attraction == 'cashier-basics':
         bank_for(attraction, position)
         rng=secrets.SystemRandom()
@@ -235,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
         if path=='/api/modules':
-            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=30 if k=='cashier-basics' else 15,price_questions=len(PRICE_QUESTIONS) if k=='cashier-basics' else 0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
+            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=30 if k=='cashier-basics' else 20 if k=='laguna' else 15,price_questions=len(PRICE_QUESTIONS) if k=='cashier-basics' else 0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):

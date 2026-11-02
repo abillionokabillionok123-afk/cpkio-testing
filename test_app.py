@@ -106,6 +106,28 @@ class TestingSite(unittest.TestCase):
             self.assertEqual(c.execute('SELECT count(*) FROM audit WHERE attempt=?',(aid,)).fetchone()[0],0)
             self.assertIsNotNone(c.execute('SELECT id FROM attempts WHERE id=?',(other['id'],)).fetchone())
 
+    def test_laguna_twenty_questions_and_access(self):
+        operator=self.login();admin=self.login('admin')
+        qs={q['id']:q for q in app.LAGUNA['questions']}
+        self.assertEqual(len(qs),20)
+        for _ in range(30):
+            ids=app.ticket('laguna','operator');self.assertEqual(len(ids),20);self.assertEqual(len(set(ids)),20)
+            self.assertEqual(sum(bool(qs[i]['options']) for i in ids),18)
+        status,a,_=self.request('/api/start',dict(attraction='laguna'),operator)
+        self.assertEqual(status,200);self.assertEqual(a['total'],20);self.assertTrue(599<=a['remaining']<=600)
+        aid=a['id']
+        for _ in range(20):
+            q=a['question'];self.assertNotIn('answer',q)
+            status,a,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=qs[q['id']]['answer'] if q['options'] else 'Ответ по ситуации'),operator)
+            self.assertEqual(status,200)
+        self.assertEqual((a['correct'],a['pending']),(18,2))
+        saved=self.request('/api/admin/attempt/'+aid,session=admin)[1]
+        for q in saved['questions']:
+            if not q['options']:self.assertEqual(self.request('/api/admin/review',dict(attempt=aid,question=q['id'],score=1,note='Все критерии выполнены'),admin)[0],200)
+        final=self.request('/api/current',session=operator)[1];self.assertEqual((final['correct'],final['pending'],final['percent']),(20,0,100))
+        for role in ('mechanic','electrician','cashier','cleaner'):
+            with self.assertRaises(ValueError):app.bank_for('laguna',role)
+
     def test_ticket_and_authoritative_bank(self):
         self.assertEqual(len(app.QUESTIONS),30)
         self.assertIn('закрыть посадочные модули',app.QUESTIONS[19]['options'][0]['text'])
@@ -127,7 +149,7 @@ class TestingSite(unittest.TestCase):
             self.assertIn(3,ids)
         employee=self.login()
         status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-        self.assertEqual(len(modules),7);self.assertNotIn('answer',str(modules))
+        self.assertEqual(len(modules),8);self.assertNotIn('answer',str(modules))
         self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
         status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
