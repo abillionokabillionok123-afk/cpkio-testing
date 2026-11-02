@@ -39,19 +39,23 @@ async function questionnaireForm(attraction){
  if(!status.required){attempt=await api('/api/start',{attraction});renderAttempt();window.scrollTo(0,0);return;}
  const fields=await api('/api/questionnaire-fields'),module=modules.find(m=>m.id===attraction);
  title('Анкета сотрудника',module.name+' · '+auth.employee);
- const f=el('form',undefined,'card questionnaire-form');
- f.append(el('p','Заполните все поля перед началом теста. Если поле к вам не относится, укажите «Нет» или «Не применимо». Отсчёт времени теста начнётся после отправки анкеты. Ответы отображаются только в панели руководителя.','muted'));
- const controls={};
- let parentsTable;
- for(const field of fields){if(field.key.startsWith('parent_')){if(!parentsTable){f.append(el('h3','Контактные данные родителей'));parentsTable=parentTable();f.append(parentsTable.table);}const control=el('input');control.name=field.key;control.type=field.key.endsWith('_phone')?'tel':'text';control.required=true;control.maxLength=1000;control.setAttribute('aria-label',field.label+' родителя '+field.key.split('_')[1]);controls[field.key]=control;parentsTable.cells[field.key].append(control);continue;}const label=el('label',field.label);label.htmlFor='survey-'+field.key;const control=el('input');control.id=label.htmlFor;control.name=field.key;control.type=field.type;control.required=true;control.maxLength=1000;
-  if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
-  if(field.key==='position'){control.value=positions[auth.position];control.readOnly=true;}
-  if(field.key==='filled_date'){control.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());control.readOnly=true;}
-  controls[field.key]=control;f.append(label,control);
- }
- const submit=el('button','Отправить анкету и начать тест →','full');submit.type='submit';f.append(submit);
- f.onsubmit=e=>{e.preventDefault();const questionnaire=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));action(async()=>{attempt=await api('/api/start',{attraction,questionnaire});f.reset();renderAttempt();window.scrollTo(0,0);},submit);};
- app.append(button('← Выбрать другой тест',chooseModule,'quiet'),f);
+ const layout=el('div',undefined,'survey-journey'),map=el('aside',undefined,'survey-map'),f=el('form',undefined,'card questionnaire-form');f.noValidate=true;
+ map.setAttribute('aria-label','Карта прохождения анкеты');map.append(el('h2','Ваш маршрут'),el('p','Три остановки — и к тесту!'));
+ const names=['Знакомство','Опыт и навыки','Финиш'],icons=['★','★','🏆'],stops=[];
+ names.forEach((name,i)=>{const stop=el('div',undefined,'survey-stop'),coin=el('span',icons[i],'survey-coin');coin.setAttribute('aria-hidden','true');stop.append(coin,el('strong',`${i+1}. ${name}`));stops.push(stop);map.append(stop);});
+ f.append(el('p','Все пункты обязательны. Если не применимо — укажите «Нет». Ответы видит только руководитель. Таймер теста начнётся после отправки.','muted'));
+ const controls={},panels=[],groups=[['employee','position','birth_date','address','family'],['parents','education','skills','habits','experience'],['driving','hobbies','health','filled_date','projects']];let step=0,sending=false;
+ function input(field){const control=el('input');control.id='survey-'+field.key;control.name=field.key;control.type=field.type;control.required=true;control.maxLength=1000;controls[field.key]=control;
+ if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
+ if(field.key==='position'){control.value=positions[auth.position];control.readOnly=true;}
+ if(field.key==='filled_date'){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(parts.map(p=>[p.type,p.value]));control.value=`${v.year}-${v.month}-${v.day}`;control.readOnly=true;}
+ return control;}
+ groups.forEach((group,i)=>{const panel=el('section',undefined,'survey-stage');panel.append(el('h2',`${names[i]} · этап ${i+1} из 3`));group.forEach((key,j)=>{const block=el('div',undefined,'survey-field');if(key==='parents'){block.classList.add('survey-wide');block.append(el('label',`${j+1}. Контактные данные родителей`));const parents=parentTable();for(const field of fields.filter(x=>x.key.startsWith('parent_'))){const control=input(field);control.setAttribute('aria-label',field.label+' родителя '+field.key.split('_')[1]);parents.cells[field.key].append(control);}block.append(parents.table);}else{const field=fields.find(x=>x.key===key),label=el('label',`${j+1}. ${field.label}`);label.htmlFor='survey-'+key;block.append(label,input(field));}panel.append(block);});panels.push(panel);f.append(panel);});
+ const nav=el('div',undefined,'survey-nav'),back=button('← Назад',()=>show(step-1),'quiet'),next=el('button','Далее →');next.type='submit';nav.append(back,next);f.append(nav);
+ function valid(i){for(const control of panels[i].querySelectorAll('input')){if(!control.readOnly&&!control.value.trim())control.value='';if(!control.reportValidity())return false;}return true;}
+ function show(i){step=i;panels.forEach((panel,n)=>{panel.hidden=n!==step;});stops.forEach((stop,n)=>{stop.classList.toggle('current',n===step);stop.classList.toggle('complete',n<step);if(n===step)stop.setAttribute('aria-current','step');else stop.removeAttribute('aria-current');stop.querySelector('.survey-coin').textContent=n<step?'✓':icons[n];});back.hidden=step===0;next.textContent=step===2?'Отправить и начать тест →':'Далее →';}
+ f.onsubmit=async e=>{e.preventDefault();if(sending||!valid(step))return;if(step<2){show(step+1);return;}for(let i=0;i<3;i++){show(i);if(!valid(i))return;}sending=true;back.disabled=true;const questionnaire=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));try{await action(async()=>{attempt=await api('/api/start',{attraction,questionnaire});f.reset();renderAttempt();window.scrollTo(0,0);},next);}finally{sending=false;back.disabled=false;}};
+ layout.append(map,f);app.append(button('← Выбрать другой тест',chooseModule,'quiet'),layout);show(0);
 }
 function login(selectedPosition){
  if(location.pathname==='/admin')return legacyLogin();
