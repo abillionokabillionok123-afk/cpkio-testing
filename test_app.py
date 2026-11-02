@@ -34,6 +34,7 @@ class TestingSite(unittest.TestCase):
 
     def test_questionnaire_required_and_private(self):
         employee=self.login();admin=self.login('admin')
+        with app.db() as c:c.execute("UPDATE attempts SET questionnaire='{}'")
         for payload in ({}, {'questionnaire':{}}, {'questionnaire':{'birth_date':'1990-01-01'}}):
             self.assertEqual(self.request('/api/start',payload,employee,survey=False)[0],400)
         self.assertIsNone(self.request('/api/current',session=employee)[1])
@@ -49,6 +50,28 @@ class TestingSite(unittest.TestCase):
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/admin/attempts',session=admin)[1]))
         self.assertEqual(self.request('/api/start',{},employee,survey=False)[1]['id'],aid)
+
+    def test_questionnaire_reuse_and_calendar_expiry(self):
+        from datetime import date
+        employee=self.login()
+        self.request('/api/start',{},employee)
+        with app.db() as c:
+            c.execute('UPDATE attempts SET finished=started WHERE session=?',(employee['cookie'].split('=',1)[1],))
+        other=self.login()
+        self.assertFalse(self.request('/api/questionnaire-status',session=other)[1]['required'])
+        status,a,_=self.request('/api/start',{'attraction':'laguna'},other,survey=False)
+        self.assertEqual(status,200)
+        with app.db() as c:
+            q=app.recent_questionnaire(c,'  ИВАНОВ   Иван Иванович ')
+            self.assertIsNotNone(q)
+            original=q['filled_date']
+            q['filled_date']='2024-02-29'
+            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
+            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович',date(2025,2,28)))
+            self.assertIsNone(app.recent_questionnaire(c,'Иванов Иван Иванович',date(2025,3,1)))
+            self.assertIsNone(app.recent_questionnaire(c,'Другой Сотрудник',date(2025,2,28)))
+            q['filled_date']=original
+            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
 
     def test_full_flow_security_and_review(self):
         employee=self.login();other=self.login();admin=self.login('admin')

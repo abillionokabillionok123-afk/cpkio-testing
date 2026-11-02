@@ -88,6 +88,23 @@ def validate_questionnaire(value, session):
     result.update(employee=session['employee'],position=POSITIONS[session['position']],filled_date=today.isoformat())
     return result
 
+def recent_questionnaire(c, employee, today=None):
+    from datetime import date, datetime, timezone, timedelta
+    import calendar
+    today=today or datetime.now(timezone(timedelta(hours=3))).date()
+    name=' '.join(employee.split()).casefold()
+    latest=None
+    for row in c.execute("SELECT employee,questionnaire FROM attempts WHERE questionnaire!='{}'"):
+        if ' '.join(row['employee'].split()).casefold()!=name:continue
+        try:
+            value=json.loads(row['questionnaire'])
+            filled=date.fromisoformat(value['filled_date'])
+            expires=filled.replace(year=filled.year+1,day=min(filled.day,calendar.monthrange(filled.year+1,filled.month)[1]))
+            if filled<=today<=expires and all(isinstance(value.get(k),str) and value[k].strip() for k,_,_ in QUESTIONNAIRE_FIELDS):
+                if latest is None or filled>date.fromisoformat(latest['filled_date']):latest=value
+        except (ValueError,TypeError,KeyError):continue
+    return latest
+
 @contextmanager
 def db():
     conn = sqlite3.connect(DB_PATH, timeout=20)
@@ -272,6 +289,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})
+        if path=='/api/questionnaire-status':
+            s=self.require()
+            with db() as c:required=recent_questionnaire(c,s['employee']) is None
+            return self.send({'required':required})
         if path=='/api/questionnaire-fields':
             self.require()
             return self.send([dict(key=k,label=l,type=t) for k,l,t in QUESTIONNAIRE_FIELDS])
@@ -374,7 +395,8 @@ class Handler(BaseHTTPRequestHandler):
                 expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                questionnaire=validate_questionnaire(p.get('questionnaire'),s)
+                questionnaire=recent_questionnaire(c,name)
+                if questionnaire is None:questionnaire=validate_questionnaire(p.get('questionnaire'),s)
                 c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+(1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False)))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
