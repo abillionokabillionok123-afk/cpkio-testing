@@ -17,7 +17,7 @@ function chooseModule(){
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
  const f=el('form',undefined,'card');f.append(el('p',auth.position==='cashier'?'В билете 30 вопросов: 15 из основного банка (13 тестовых и 2 ситуации) и 15 по прайсу. Время — 10 минут. Ответы на ситуации проверяет руководитель. Неотправленные ответы после истечения времени получают 0 баллов.':auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null;const choices=[];
- const submit=el('button','Начать тестирование →','full');submit.type='submit';submit.disabled=true;
+ const submit=el('button','Продолжить к анкете →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
   const icon=el('span',m.id==='initial-operator'?'✓':m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
@@ -25,7 +25,23 @@ function chooseModule(){
   choice.onclick=()=>{selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
  f.append(grid,submit);
- f.onsubmit=e=>{e.preventDefault();if(!selected)return;action(async()=>{attempt=await api('/api/start',{attraction:selected});renderAttempt();},submit);};app.append(f);
+ f.onsubmit=e=>{e.preventDefault();if(!selected)return;action(async()=>{await questionnaireForm(selected);},submit);};app.append(f);
+}
+async function questionnaireForm(attraction){
+ const fields=await api('/api/questionnaire-fields'),module=modules.find(m=>m.id===attraction);
+ title('Анкета сотрудника',module.name+' · '+auth.employee);
+ const f=el('form',undefined,'card questionnaire-form');
+ f.append(el('p','Заполните все поля перед началом теста. Если поле к вам не относится, укажите «Нет» или «Не применимо». Отсчёт времени теста начнётся после отправки анкеты. Ответы отображаются только в панели руководителя.','muted'));
+ const controls={};
+ for(const field of fields){const label=el('label',field.label);label.htmlFor='survey-'+field.key;const control=el('input');control.id=label.htmlFor;control.name=field.key;control.type=field.type;control.required=true;control.maxLength=1000;
+  if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
+  if(field.key==='position'){control.value=positions[auth.position];control.readOnly=true;}
+  if(field.key==='filled_date'){control.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());control.readOnly=true;}
+  controls[field.key]=control;f.append(label,control);
+ }
+ const submit=el('button','Отправить анкету и начать тест →','full');submit.type='submit';f.append(submit);
+ f.onsubmit=e=>{e.preventDefault();const questionnaire=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));action(async()=>{attempt=await api('/api/start',{attraction,questionnaire});f.reset();renderAttempt();window.scrollTo(0,0);},submit);};
+ app.append(button('← Выбрать другой тест',chooseModule,'quiet'),f);
 }
 function login(selectedPosition){
  if(location.pathname==='/admin')return legacyLogin();
@@ -152,7 +168,7 @@ async function dashboard(){
  const scroll=el('div',undefined,'card scroll'),table=el('table'),head=el('tr');for(const t of ['Сотрудник','Должность','Аттракцион','Начало','Время','Статус','Результат','Проверка'])head.append(el('th',t));table.append(head);
  for(const a of rows){const tr=el('tr');for(const t of [a.employee,a.position_name,a.attraction_name,formatDate(a.started),duration(a.duration),!a.finished?'В процессе':a.timed_out?(a.pending?'Время истекло · на проверке':'Время истекло'):a.pending?'Ожидает проверки':'Проверено',a.finished?`${a.correct}/${a.evaluated}`:'—'])tr.append(el('td',t));const cell=el('td');if(a.finished)cell.append(button(a.pending?`Проверить (${a.pending})`:'Открыть',()=>review(a.id),'quiet'),button('Удалить',()=>confirmDeleteAttempt(a),'quiet danger-text'));tr.append(cell);table.append(tr);}scroll.append(table);app.append(scroll);
 }
-async function review(id){const a=await api('/api/admin/attempt/'+id);title(a.employee,a.attraction_name+' · Попытка '+a.id+' · Банк '+a.version);app.append(button('← Все результаты',dashboard,'quiet'));
+async function review(id){const a=await api('/api/admin/attempt/'+id);title(a.employee,a.attraction_name+' · Попытка '+a.id+' · Банк '+a.version);app.append(button('← Все результаты',dashboard,'quiet'));if(a.questionnaire&&Object.keys(a.questionnaire).length){const fields=await api('/api/questionnaire-fields'),survey=el('section',undefined,'card');survey.append(el('h2','Анкета сотрудника'));const list=el('dl',undefined,'questionnaire-answers');for(const field of fields){list.append(el('dt',field.label),el('dd',a.questionnaire[field.key]||'—'));}survey.append(list);app.append(survey);}else app.append(el('p','Анкета отсутствует: результат сохранён до введения обязательной анкеты.','fine'));
  for(const q of a.questions){const card=el('section',undefined,'card review');card.append(el('h3',q.question));questionImage(card,q);const given=a.answers[q.id];const opt=q.options.find(x=>x.id===given);card.append(el('p','Ответ сотрудника: '+(opt?opt.id+'. '+opt.text:(given||'Не отправлен — 0 баллов')),'answer-text'));const expected=q.options.find(x=>x.id===q.answer);card.append(el('p','Эталон: '+(expected?expected.id+'. '+expected.text:q.criteria)),el('p',q.source,'fine'));
  if(!q.options.length&&given){const f=el('form'),old=a.reviews[q.id];const l=el('label','Обоснование оценки');l.htmlFor='note-'+q.id;const note=el('textarea');note.id=l.htmlFor;note.maxLength=2000;note.required=true;note.value=old?.note||'';f.append(l,note);const sl=el('label','Оценка');sl.htmlFor='score-'+q.id;const select=el('select');select.id=sl.htmlFor;for(const [v,t] of [['','Выберите оценку'],['1','1 — соответствует критериям'],['0','0 — не соответствует критериям']]){const o=el('option',t);o.value=v;select.append(o);}select.value=old?String(old.score):'';select.required=true;f.append(sl,select);const save=el('button',old?'Обновить оценку':'Сохранить оценку','full');save.type='submit';f.append(save);f.onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/admin/review',{attempt:id,question:q.id,score:Number(select.value),note:note.value});await review(id);},save);};card.append(f);}app.append(card);}}
 document.getElementById('logout').onclick=()=>action(async()=>{await api('/api/logout',{});stopTimer();auth={};attempt=null;document.getElementById('logout').hidden=true;login();});

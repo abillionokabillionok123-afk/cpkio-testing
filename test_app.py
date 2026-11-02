@@ -14,7 +14,9 @@ class TestingSite(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.tmp.cleanup()
 
-    def request(self,path,data=None,session=None,csrf=True,extra=None):
+    def request(self,path,data=None,session=None,csrf=True,extra=None,survey=True):
+        if path=='/api/start' and isinstance(data,dict) and survey and 'questionnaire' not in data:
+            data=dict(data,questionnaire={k:('1990-01-01' if k=='birth_date' else 'Тест анкеты') for k,_,_ in app.QUESTIONNAIRE_FIELDS})
         c=http.client.HTTPConnection('127.0.0.1',self.port);headers={'Content-Type':'application/json'}
         if session:
             headers['Cookie']=session['cookie']
@@ -29,6 +31,24 @@ class TestingSite(unittest.TestCase):
         status,data,cookie=self.request('/api/login',dict(role=role,password=password) if role=='admin' else dict(role=role,employee='Иванов Иван Иванович',position='operator'));self.assertEqual(status,200)
         self.assertIn('HttpOnly',cookie);self.assertIn('SameSite=Strict',cookie)
         return dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
+
+    def test_questionnaire_required_and_private(self):
+        employee=self.login();admin=self.login('admin')
+        for payload in ({}, {'questionnaire':{}}, {'questionnaire':{'birth_date':'1990-01-01'}}):
+            self.assertEqual(self.request('/api/start',payload,employee,survey=False)[0],400)
+        self.assertIsNone(self.request('/api/current',session=employee)[1])
+        status,a,_=self.request('/api/start',{},employee)
+        self.assertEqual(status,200)
+        aid=a['id']
+        self.assertNotIn('questionnaire',a)
+        self.assertEqual(self.request('/api/admin/attempt/'+aid,session=employee)[0],403)
+        detail=self.request('/api/admin/attempt/'+aid,session=admin)[1]
+        self.assertEqual(len(detail['questionnaire']),22)
+        self.assertEqual(detail['questionnaire']['employee'],'Иванов Иван Иванович')
+        self.assertEqual(detail['questionnaire']['position'],app.POSITIONS['operator'])
+        self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
+        self.assertNotIn('questionnaire',json.dumps(self.request('/api/admin/attempts',session=admin)[1]))
+        self.assertEqual(self.request('/api/start',{},employee,survey=False)[1]['id'],aid)
 
     def test_full_flow_security_and_review(self):
         employee=self.login();other=self.login();admin=self.login('admin')

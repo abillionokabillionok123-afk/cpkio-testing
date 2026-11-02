@@ -68,6 +68,26 @@ LIMITS = {}
 POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир','cleaner':'Уборщик территории'}
 TEST_SECONDS = 600
 
+QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество', 'text'), ('position', 'Должность', 'text'), ('birth_date', 'Дата рождения', 'date'), ('address', 'Адрес проживания', 'text'), ('registration', 'Адрес регистрации', 'text'), ('passport', 'Паспортные данные', 'text'), ('phone', 'Контактный телефон', 'tel'), ('family', 'Семейный статус, количество детей', 'text'), ('parents', 'Контактные данные родителей', 'text'), ('education', 'Образование', 'text'), ('skills', 'Полезные навыки', 'text'), ('weaknesses', 'Слабые стороны', 'text'), ('pc', 'Уровень владения ПК', 'text'), ('experience', 'Общий стаж работы', 'text'), ('driving', 'Водительские права', 'text'), ('strengths', 'Основные достоинства', 'text'), ('shortcomings', 'Основные недостатки', 'text'), ('hobbies', 'Хобби и увлечения', 'text'), ('health', 'Ограничения по здоровью', 'text'), ('vacancy', 'Откуда узнали о вакансии и компании', 'text'), ('filled_date', 'Дата заполнения', 'date'), ('projects', 'Реализованные проекты', 'text')]
+
+def validate_questionnaire(value, session):
+    if not isinstance(value,dict):raise ValueError('Перед тестом необходимо заполнить анкету')
+    result={}
+    for key,label,kind in QUESTIONNAIRE_FIELDS:
+        if key in ('employee','position','filled_date'):continue
+        text=value.get(key)
+        if not isinstance(text,str) or not text.strip() or len(text)>1000:
+            raise ValueError('Заполните поле «'+label+'» (до 1000 символов)')
+        result[key]=text.strip()
+    from datetime import date,datetime,timezone,timedelta
+    try:
+        birth=date.fromisoformat(result['birth_date'])
+        today=datetime.now(timezone(timedelta(hours=3))).date()
+        if birth>today or birth.year<1900:raise ValueError()
+    except ValueError:raise ValueError('Укажите корректную дату рождения')
+    result.update(employee=session['employee'],position=POSITIONS[session['position']],filled_date=today.isoformat())
+    return result
+
 @contextmanager
 def db():
     conn = sqlite3.connect(DB_PATH, timeout=20)
@@ -94,7 +114,7 @@ def initialize():
             c.execute("ALTER TABLE attempts ADD COLUMN attraction TEXT NOT NULL DEFAULT 'seventh-heaven'")
 
         for table, fields in {'sessions': [('employee',"TEXT NOT NULL DEFAULT ''"),('position',"TEXT NOT NULL DEFAULT 'operator'")],
-                              'attempts': [('position',"TEXT NOT NULL DEFAULT 'operator'"),('deadline','INTEGER'),('timed_out','INTEGER NOT NULL DEFAULT 0')]}.items():
+                              'attempts': [('position',"TEXT NOT NULL DEFAULT 'operator'"),('deadline','INTEGER'),('timed_out','INTEGER NOT NULL DEFAULT 0'),('questionnaire',"TEXT NOT NULL DEFAULT '{}'")]}.items():
             known={row['name'] for row in c.execute('PRAGMA table_info('+table+')')}
             for name, definition in fields:
                 if name not in known:c.execute('ALTER TABLE '+table+' ADD COLUMN '+name+' '+definition)
@@ -252,6 +272,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})
+        if path=='/api/questionnaire-fields':
+            self.require()
+            return self.send([dict(key=k,label=l,type=t) for k,l,t in QUESTIONNAIRE_FIELDS])
         if path=='/api/current':
             s=self.require()
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE session=? ORDER BY started DESC LIMIT 1',(s['token'],)).fetchone()
@@ -268,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             self.require(True); aid=path.rsplit('/',1)[1]
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             if not a: raise KeyError()
-            return self.send(dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),finished=a['finished'],version=a['version'],questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**timing(a),**summary(a)))
+            return self.send(dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),finished=a['finished'],version=a['version'],questionnaire=json.loads(a['questionnaire']),questions=json.loads(a['questions']),answers=json.loads(a['answers']),reviews=json.loads(a['reviews']),**timing(a),**summary(a)))
         if path=='/api/admin/export':
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC').fetchall()
@@ -295,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Origin'):
                 if urlsplit(self.headers['Origin']).netloc!=self.headers.get('Host'): raise PermissionError('Запрос отклонён')
             n=int(self.headers.get('Content-Length','0'))
-            if n>16000: raise ValueError('Слишком большой запрос')
+            if n>30000: raise ValueError('Слишком большой запрос')
             payload=json.loads(self.rfile.read(n) or b'{}')
             if not isinstance(payload,dict): raise ValueError('Некорректный запрос')
             self.post(payload)
@@ -351,7 +374,8 @@ class Handler(BaseHTTPRequestHandler):
                 expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE session=? AND finished IS NULL',(s['token'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline) VALUES(?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+(1800 if attraction=='cleaner-basics' else TEST_SECONDS)))
+                questionnaire=validate_questionnaire(p.get('questionnaire'),s)
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+(1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False)))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':
