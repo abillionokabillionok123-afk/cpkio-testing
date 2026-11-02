@@ -95,7 +95,7 @@ def recent_questionnaire(c, employee, today=None):
     today=today or datetime.now(timezone(timedelta(hours=3))).date()
     name=' '.join(employee.split()).casefold()
     latest=None
-    for row in c.execute("SELECT employee,questionnaire FROM attempts WHERE questionnaire!='{}'"):
+    for row in c.execute("SELECT employee,questionnaire FROM attempts WHERE questionnaire!='{}' UNION ALL SELECT employee,questionnaire FROM questionnaires"):
         if ' '.join(row['employee'].split()).casefold()!=name:continue
         try:
             value=json.loads(row['questionnaire'])
@@ -125,6 +125,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, session TEXT, employee TEXT,
           started INTEGER, finished INTEGER, version TEXT, questions TEXT, answers TEXT,
           reviews TEXT NOT NULL DEFAULT '{}');
+        CREATE TABLE IF NOT EXISTS questionnaires(employee TEXT PRIMARY KEY, questionnaire TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audit(at INTEGER, attempt TEXT, question INTEGER, score INTEGER, note TEXT);
         ''')
         columns={row['name'] for row in c.execute('PRAGMA table_info(attempts)')}
@@ -380,6 +381,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/logout':
             with db() as c: c.execute('DELETE FROM sessions WHERE token=?',(s['token'],))
             return self.send({'ok':True},cookie='session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+        if path=='/api/questionnaire':
+            if s['role']!='employee':raise PermissionError('Войдите как сотрудник')
+            value=validate_questionnaire(p.get('questionnaire'),s)
+            with db() as c:
+                c.execute('INSERT OR REPLACE INTO questionnaires(employee,questionnaire) VALUES(?,?)',(' '.join(s['employee'].split()).casefold(),json.dumps(value,ensure_ascii=False)))
+            return self.send({'ok':True})
         if path=='/api/start':
             if s['role']!='employee': raise PermissionError('Войдите как сотрудник')
             name=s['employee']

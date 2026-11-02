@@ -86,6 +86,20 @@ class TestingSite(unittest.TestCase):
             c.execute('UPDATE attempts SET questionnaire=? WHERE id=?',(json.dumps(legacy),a['id']))
             self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
 
+    def test_questionnaire_saved_before_test(self):
+        employee=self.login()
+        data={k:('1990-01-01' if k=='birth_date' else 'Тест') for k,_,_ in app.QUESTIONNAIRE_FIELDS}
+        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':{}},employee)[0],400)
+        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee,csrf=False)[0],403)
+        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee)[0],200)
+        with app.db() as c:
+            c.execute("UPDATE attempts SET questionnaire='{}'")
+            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
+        other=self.login()
+        self.assertFalse(self.request('/api/questionnaire-status',session=other)[1]['required'])
+        self.assertEqual(self.request('/api/start',{},other,survey=False)[0],200)
+        with app.db() as c:c.execute('DELETE FROM questionnaires')
+
     def test_full_flow_security_and_review(self):
         employee=self.login();other=self.login();admin=self.login('admin')
         self.assertEqual(self.request('/api/admin/attempts',session=employee)[0],403)
