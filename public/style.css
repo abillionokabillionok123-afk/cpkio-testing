@@ -106,3 +106,5 @@ header .quiet{padding:7px 11px}
 .delete-dialog{max-width:520px;width:calc(100% - 32px);border:0;border-radius:18px;padding:26px;color:#173b2d;box-shadow:0 20px 80px #0004}.delete-dialog::backdrop{background:#102c2380}.delete-dialog h2{margin-top:0}.delete-dialog p{overflow-wrap:anywhere}.delete-controls{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:24px}button.danger{background:#b5362d;color:white}button.danger:hover{background:#942b24}button.danger-text{color:#a62b23;margin-left:6px}
 
 .questionnaire-form{max-width:760px;margin:16px auto}.questionnaire-form input{width:100%;box-sizing:border-box}.questionnaire-form label{display:block;margin-top:16px}.questionnaire-form button{margin-top:24px}.questionnaire-answers dt{font-weight:700;margin-top:16px}.questionnaire-answers dd{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.parents-table{width:100%;table-layout:fixed;border-collapse:collapse}.parents-table th,.parents-table td{border:1px solid #dce5df;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.parents-table input{min-width:0;width:100%;padding:8px}

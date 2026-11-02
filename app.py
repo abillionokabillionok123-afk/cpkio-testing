@@ -68,7 +68,8 @@ LIMITS = {}
 POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир','cleaner':'Уборщик территории'}
 TEST_SECONDS = 600
 
-QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество', 'text'), ('position', 'Должность', 'text'), ('birth_date', 'Дата рождения', 'date'), ('address', 'Адрес проживания', 'text'), ('registration', 'Адрес регистрации', 'text'), ('passport', 'Паспортные данные', 'text'), ('phone', 'Контактный телефон', 'tel'), ('family', 'Семейный статус, количество детей', 'text'), ('parents', 'Контактные данные родителей', 'text'), ('education', 'Образование', 'text'), ('skills', 'Полезные навыки', 'text'), ('weaknesses', 'Слабые стороны', 'text'), ('pc', 'Уровень владения ПК', 'text'), ('experience', 'Общий стаж работы', 'text'), ('driving', 'Водительские права', 'text'), ('strengths', 'Основные достоинства', 'text'), ('shortcomings', 'Основные недостатки', 'text'), ('hobbies', 'Хобби и увлечения', 'text'), ('health', 'Ограничения по здоровью', 'text'), ('vacancy', 'Откуда узнали о вакансии и компании', 'text'), ('filled_date', 'Дата заполнения', 'date'), ('projects', 'Реализованные проекты', 'text')]
+LEGACY_QUESTIONNAIRE_KEYS = ['employee', 'position', 'birth_date', 'address', 'registration', 'passport', 'phone', 'family', 'parents', 'education', 'skills', 'weaknesses', 'pc', 'experience', 'driving', 'strengths', 'shortcomings', 'hobbies', 'health', 'vacancy', 'filled_date', 'projects']
+QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество', 'text'), ('position', 'Должность', 'text'), ('birth_date', 'Дата рождения', 'date'), ('address', 'Адрес проживания', 'text'), ('family', 'Семейный статус, количество детей', 'text'), ('parent_1_name', 'ФИО', 'text'), ('parent_1_phone', 'Номер телефона', 'text'), ('parent_1_work', 'Место работы', 'text'), ('parent_2_name', 'ФИО', 'text'), ('parent_2_phone', 'Номер телефона', 'text'), ('parent_2_work', 'Место работы', 'text'), ('education', 'Образование', 'text'), ('skills', 'Полезные навыки', 'text'), ('habits', 'Вредные привычки', 'text'), ('experience', 'Общий стаж работы', 'text'), ('driving', 'Водительские права', 'text'), ('hobbies', 'Хобби и увлечения', 'text'), ('health', 'Ограничения по здоровью', 'text'), ('filled_date', 'Дата заполнения', 'date'), ('projects', 'Реализованные проекты', 'text')]
 
 def validate_questionnaire(value, session):
     if not isinstance(value,dict):raise ValueError('Перед тестом необходимо заполнить анкету')
@@ -100,7 +101,7 @@ def recent_questionnaire(c, employee, today=None):
             value=json.loads(row['questionnaire'])
             filled=date.fromisoformat(value['filled_date'])
             expires=filled.replace(year=filled.year+1,day=min(filled.day,calendar.monthrange(filled.year+1,filled.month)[1]))
-            if filled<=today<=expires and all(isinstance(value.get(k),str) and value[k].strip() for k,_,_ in QUESTIONNAIRE_FIELDS):
+            if filled<=today<=expires and any(all(isinstance(value.get(k),str) and value[k].strip() for k in keys) for keys in (LEGACY_QUESTIONNAIRE_KEYS,[k for k,_,_ in QUESTIONNAIRE_FIELDS])):
                 if latest is None or filled>date.fromisoformat(latest['filled_date']):latest=value
         except (ValueError,TypeError,KeyError):continue
     return latest

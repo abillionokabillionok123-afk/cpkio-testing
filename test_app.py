@@ -44,7 +44,7 @@ class TestingSite(unittest.TestCase):
         self.assertNotIn('questionnaire',a)
         self.assertEqual(self.request('/api/admin/attempt/'+aid,session=employee)[0],403)
         detail=self.request('/api/admin/attempt/'+aid,session=admin)[1]
-        self.assertEqual(len(detail['questionnaire']),22)
+        self.assertEqual(len(detail['questionnaire']),len(app.QUESTIONNAIRE_FIELDS))
         self.assertEqual(detail['questionnaire']['employee'],'Иванов Иван Иванович')
         self.assertEqual(detail['questionnaire']['position'],app.POSITIONS['operator'])
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
@@ -72,6 +72,19 @@ class TestingSite(unittest.TestCase):
             self.assertIsNone(app.recent_questionnaire(c,'Другой Сотрудник',date(2025,2,28)))
             q['filled_date']=original
             c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
+
+    def test_revised_questionnaire_fields_and_legacy_reuse(self):
+        keys={k for k,_,_ in app.QUESTIONNAIRE_FIELDS}
+        self.assertTrue({'registration','passport','phone','pc','strengths','shortcomings','vacancy','weaknesses'}.isdisjoint(keys))
+        self.assertIn('habits',keys)
+        self.assertEqual(len([k for k in keys if k.startswith('parent_')]),6)
+        employee=self.login()
+        a=self.request('/api/start',{},employee)[1]
+        with app.db() as c:
+            legacy={k:'Тест' for k in app.LEGACY_QUESTIONNAIRE_KEYS}
+            legacy['filled_date']=app.recent_questionnaire(c,'Иванов Иван Иванович')['filled_date']
+            c.execute('UPDATE attempts SET questionnaire=? WHERE id=?',(json.dumps(legacy),a['id']))
+            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
 
     def test_full_flow_security_and_review(self):
         employee=self.login();other=self.login();admin=self.login('admin')
