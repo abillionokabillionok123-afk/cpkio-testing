@@ -9,10 +9,10 @@ function showError(msg){const e=document.getElementById('error');e.textContent=m
 async function api(path,payload){const r=await fetch(path,{method:payload===undefined?'GET':'POST',headers:payload===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':auth.csrf||''},body:payload===undefined?undefined:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка соединения');return data;}
 async function action(fn,button){if(button)button.disabled=true;try{await fn();}catch(e){showError(e.message);}finally{if(button)button.disabled=false;}}
 function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.onclick=()=>action(()=>fn(b),b);return b;}
-function title(t,sub){document.body.classList.remove('home-background');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
+function title(t,sub){document.body.classList.remove('home-background');app.classList.remove('module-selection');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
- title('Выберите тест',auth.employee+' · '+positions[auth.position]);
+ title('Выберите тест',auth.employee+' · '+positions[auth.position]);app.classList.add('module-selection');app.querySelector('.eyebrow')?.remove();
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
  const f=el('form',undefined,'card');f.append(el('p',auth.position==='cashier'?'В билете 30 вопросов: 15 из основного банка (13 тестовых и 2 ситуации) и 15 по прайсу. Время — 10 минут. Ответы на ситуации проверяет руководитель. Неотправленные ответы после истечения времени получают 0 баллов.':auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
@@ -36,13 +36,12 @@ function parentTable(){
 }
 function identifyForSurvey(position){
  title('Анкета сотрудника',positions[position]);
- const layout=el('div',undefined,'survey-journey'),map=el('aside',undefined,'survey-map'),f=el('form',undefined,'card questionnaire-form');
- map.append(el('h2','Ваш маршрут'),el('div','★','survey-coin'),el('strong','1. Знакомство'));
+ const layout=el('div',undefined,'survey-journey survey-identity'),f=el('form',undefined,'card questionnaire-form');
  f.append(el('h2','Первый шаг — ваше ФИО'),el('p','Введите полное ФИО. Если анкета заполнена не более 12 месяцев назад, сразу откроется выбор теста.','muted'));
  const name=input(f,'Фамилия, имя, отчество','text','employee');name.minLength=2;name.autocomplete='name';
  const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit);
  f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position});document.getElementById('logout').hidden=false;const status=await api('/api/questionnaire-status');if(status.required)await questionnaireForm(null);else{attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();}},submit);};
- layout.append(map,f);app.append(button('← Выбрать другую должность',()=>login(),'quiet'),layout);
+ layout.append(f);app.append(button('← Выбрать другую должность',()=>login(),'quiet'),layout);
 }
 async function questionnaireForm(attraction){
  const status=await api('/api/questionnaire-status');
@@ -68,6 +67,7 @@ async function questionnaireForm(attraction){
  layout.append(map,f);app.append(button(attraction?'← Выбрать другой тест':'← Изменить ФИО',attraction?chooseModule:()=>identifyForSurvey(auth.position),'quiet'),layout);show(0);
 }
 function login(selectedPosition){
+ app.classList.remove('module-selection');
  if(location.pathname==='/admin')return legacyLogin();
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
@@ -123,6 +123,7 @@ function optionPhoto(option){
  const img=document.createElementNS(svg.namespaceURI,'image');img.setAttribute('href',option.image);img.setAttribute('width','1');img.setAttribute('height','1');img.setAttribute('preserveAspectRatio','none');svg.append(img);return svg;
 }
 function renderAttempt(){
+ app.classList.remove('module-selection');
  document.body.classList.remove('home-background');stopTimer();if(attempt.finished)return result();app.innerHTML='';const wrap=el('section',undefined,'test-wrap');const top=el('div',undefined,'test-top');top.append(el('span',attempt.attraction_name+' · Проверка знаний'),el('span',`${attempt.answered+1} из ${attempt.total}`));const progress=el('div',undefined,'progress'),fill=el('span');fill.style.width=(attempt.answered/attempt.total*100)+'%';progress.append(fill);
  const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));questionImage(card,q);let answerBox;
  if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;const copy=el('span',undefined,'option-copy');copy.append(el('span',o.text));const photo=optionPhoto(o);if(photo)copy.append(photo);label.append(radio,el('b',o.id),copy);card.append(label);}}

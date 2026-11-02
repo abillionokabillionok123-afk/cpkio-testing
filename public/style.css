@@ -121,3 +121,14 @@ body:has(.survey-journey) footer{display:none}
 .welcome-selection .welcome-badges{margin-top:16px;gap:10px}
 .welcome-selection .welcome-badges>span{padding:8px 12px}
 @media(max-width:700px){.welcome-selection .welcome-intro{min-height:0;padding:24px 20px}.welcome-selection .welcome-intro h1{font-size:30px}.welcome-selection .welcome-badges>span{font-size:12px;padding:7px 9px}}
+
+/* Employee identification and module selection. */
+body:has(.module-selection){min-height:100vh;background:#dfe5dd url('/tests-background.jpg') center/cover fixed no-repeat}
+.module-selection>h1,.module-selection>.muted{display:table;background:#fffffff2;border-radius:12px;padding:10px 16px}
+.module-selection>.card{background:#fffffff0}
+body:has(.module-selection) header,body:has(.module-selection) footer{background:#fffffff0}
+body:has(.survey-journey) main>.eyebrow{display:none}
+.survey-identity{display:block;max-width:820px;margin:20px auto}
+body:has(.survey-identity),body:has(.survey-identity) input,body:has(.survey-identity) button{font-family:Arial,Helvetica,sans-serif}
+body:has(.survey-journey){min-height:100vh}
+@media(max-width:700px){body:has(.module-selection){background-attachment:scroll}}
