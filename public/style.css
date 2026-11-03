@@ -142,3 +142,5 @@ body:has(.survey-identity){background-image:url('/identity-background.jpg');back
 
 body:has(.survey-identity) main>.muted{margin-right:16px}
 body:has(.survey-identity) main>.quiet{margin-left:0;margin-top:8px;margin-bottom:8px}
+
+.attraction-choice .module-photo{display:block;width:160px;height:100px;object-fit:cover;border-radius:12px;margin:0 auto 14px;flex-shrink:0}.attraction-choice img[src='/module-drop-tower.jpg']{object-fit:contain;background:#edf2f4}.attraction-choice img[src='/module-seventh-heaven.jpg']{object-position:center 58%}

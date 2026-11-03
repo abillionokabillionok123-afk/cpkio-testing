@@ -20,7 +20,9 @@ function chooseModule(){
  const submit=el('button','Продолжить →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
   const choice=el('button',undefined,'attraction-choice');choice.type='button';choice.setAttribute('aria-pressed','false');
-  const icon=el('span',m.id==='initial-operator'?'✓':m.id==='cashier-basics'?'▤':['🎡','🎢','🎠'][i%3],'attraction-icon');icon.setAttribute('aria-hidden','true');
+  const hasPhoto=['laguna','seventh-heaven','drop-tower','russian-coaster','mill','initial-operator'].includes(m.id);
+  const icon=hasPhoto?el('img',undefined,'module-photo'):el('span',m.id==='cashier-basics'?'▤':'✓','attraction-icon');
+  if(hasPhoto){icon.src='/module-'+m.id+'.jpg';icon.alt='';icon.width=160;icon.height=100;icon.loading='lazy';}else icon.setAttribute('aria-hidden','true');
   choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.id==='cashier-basics'?m.main_questions+' основных + '+m.price_questions+' по прайсу':m.questions_by_position[auth.position]+' вопросов в банке'} · ${m.ticket_count} в билете · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
   choice.ondblclick=e=>{e.preventDefault();openSelected(m.id);};
   choice.onclick=()=>{if(opening)return;selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
