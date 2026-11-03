@@ -285,9 +285,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=30 if k=='cashier-basics' else 20 if k=='laguna' else 15,price_questions=len(PRICE_QUESTIONS) if k=='cashier-basics' else 0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items()])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
-        if path in ('/','/admin','/style.css','/app.js','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
+        if path in ('/','/admin','/style.css','/app.js','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
-            mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png'}[name.rsplit('.',1)[1]]
+            mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png','woff':'font/woff'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})

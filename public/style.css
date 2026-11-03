@@ -134,3 +134,8 @@ body:has(.survey-journey){min-height:100vh}
 @media(max-width:700px){body:has(.module-selection){background-attachment:scroll}}
 
 body:has(.module-selection) footer{display:none}
+
+@font-face{font-family:Roboto;src:url('/roboto.woff') format('woff');font-style:normal;font-weight:100 900;font-display:swap}
+html body,html body *,html body:has(.survey-identity),html body:has(.survey-identity) input,html body:has(.survey-identity) button{font-family:Roboto,Arial,sans-serif}
+body:has(.survey-identity){background-image:url('/identity-background.jpg');background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
+@media(max-width:700px){body:has(.survey-identity){background-attachment:scroll}}

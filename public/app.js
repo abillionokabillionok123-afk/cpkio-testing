@@ -35,7 +35,7 @@ function parentTable(){
  for(const i of [1,2]){const row=el('tr');for(const part of ['name','phone','work']){const td=el('td');cells[`parent_${i}_${part}`]=td;row.append(td);}body.append(row);}table.append(head,body);return {table,cells};
 }
 function identifyForSurvey(position){
- title('Анкета сотрудника',positions[position]);
+ title('Анкета сотрудника',positions[position]);app.querySelector('h1')?.remove();
  const layout=el('div',undefined,'survey-journey survey-identity'),f=el('form',undefined,'card questionnaire-form');
  f.append(el('h2','Первый шаг — ваше ФИО'),el('p','Введите полное ФИО. Если анкета заполнена не более 12 месяцев назад, сразу откроется выбор теста.','muted'));
  const name=input(f,'Фамилия, имя, отчество','text','employee');name.minLength=2;name.autocomplete='name';
