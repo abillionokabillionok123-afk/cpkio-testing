@@ -175,3 +175,5 @@ body:has(.survey-journey) main>.muted{margin-right:12px}
 .welcome-selection .welcome-message .welcome-greeting .welcome-wish{margin-bottom:0}
 .welcome-selection .welcome-message>.welcome-instruction{max-width:none;margin:22px 0 0;padding-top:18px;border-top:1px solid #d9e5de;color:#07553d;font-weight:600;font-size:16px;text-align:center}
 @media(max-width:700px){.welcome-selection .welcome-message{padding:24px 18px;border-radius:16px}.welcome-selection .welcome-message h1{font-size:28px}.welcome-selection .welcome-message .welcome-greeting{padding-top:20px}.welcome-selection .welcome-message>.welcome-instruction{font-size:15px}}
+
+.welcome-selection .welcome-intro>.welcome-copyright{max-width:none;margin:16px auto 0;color:#fff;font-size:12px;line-height:1.5;text-align:center;text-shadow:0 1px 4px #002719}
