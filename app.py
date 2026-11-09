@@ -5,6 +5,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
 BANK = json.loads((ROOT / 'bank.json').read_text())
@@ -73,6 +74,8 @@ QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество',
 
 def validate_questionnaire(value, session):
     if not isinstance(value,dict):raise ValueError('Перед тестом необходимо заполнить анкету')
+    if value.get('personal_data_consent') is not True or value.get('consent_version')!=CONSENT_VERSION:
+        raise ValueError('Ознакомьтесь с согласием на обработку персональных данных и поставьте галочку')
     result={}
     for key,label,kind in QUESTIONNAIRE_FIELDS:
         if key in ('employee','filled_date'):continue
@@ -92,7 +95,7 @@ def validate_questionnaire(value, session):
         today=datetime.now(timezone(timedelta(hours=3))).date()
         if birth>today or birth.year<1900:raise ValueError()
     except ValueError:raise ValueError('Укажите корректную дату рождения')
-    result.update(employee=session['employee'],filled_date=today.isoformat())
+    result.update(employee=session['employee'],filled_date=today.isoformat(),personal_data_consent=dict(accepted=True,accepted_at=int(time.time()),version=CONSENT_VERSION,employee=session['employee']))
     return result
 
 def recent_questionnaire(c, employee, today=None):
@@ -105,9 +108,11 @@ def recent_questionnaire(c, employee, today=None):
         if ' '.join(row['employee'].split()).casefold()!=name:continue
         try:
             value=json.loads(row['questionnaire'])
+            consent=value.get('personal_data_consent')
+            if not isinstance(consent,dict) or consent.get('accepted') is not True or consent.get('version')!=CONSENT_VERSION:continue
             filled=date.fromisoformat(value['filled_date'])
             expires=filled.replace(year=filled.year+1,day=min(filled.day,calendar.monthrange(filled.year+1,filled.month)[1]))
-            if filled<=today<=expires and any(all(isinstance(value.get(k),str) and value[k].strip() for k in keys) for keys in (LEGACY_QUESTIONNAIRE_KEYS,[k for k,_,_ in QUESTIONNAIRE_FIELDS])):
+            if filled<=today<=expires and any(all(isinstance(value.get(k),str) and value[k].strip() for k in keys) for keys in (LEGACY_QUESTIONNAIRE_KEYS,[k for k,_,_ in QUESTIONNAIRE_FIELDS if k!='additional_info'])):
                 if latest is None or filled>date.fromisoformat(latest['filled_date']):latest=value
         except (ValueError,TypeError,KeyError):continue
     return latest
@@ -248,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass # Не записывать ответы, имена и токены в HTTP-логи.
 
-    def send(self, data, status=200, content_type='application/json; charset=utf-8', cookie=None):
+    def send(self, data, status=200, content_type='application/json; charset=utf-8', cookie=None, download=None):
         raw = json.dumps(data,ensure_ascii=False).encode() if content_type.startswith('application/json') else data
         self.send_response(status)
         for k,v in {'Content-Type':content_type,'Content-Length':str(len(raw)),'Cache-Control':'no-store',
@@ -256,6 +261,7 @@ class Handler(BaseHTTPRequestHandler):
                     'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}.items():
             self.send_header(k,v)
         if cookie: self.send_header('Set-Cookie',cookie)
+        if download: self.send_header('Content-Disposition','attachment; filename="'+download+'"')
         self.end_headers(); self.wfile.write(raw)
 
     def session(self):
@@ -301,6 +307,9 @@ class Handler(BaseHTTPRequestHandler):
             s=self.require()
             with db() as c:required=recent_questionnaire(c,s['employee']) is None
             return self.send({'required':required})
+        if path=='/api/consent-template':
+            self.require()
+            return self.send(dict(version=CONSENT_VERSION,text=template_text()))
         if path=='/api/questionnaire-fields':
             self.require()
             return self.send([dict(key=k,label=l,type=t) for k,l,t in QUESTIONNAIRE_FIELDS])
@@ -387,6 +396,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/logout':
             with db() as c: c.execute('DELETE FROM sessions WHERE token=?',(s['token'],))
             return self.send({'ok':True},cookie='session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+        if path=='/api/consent-document':
+            if s['role']!='employee':raise PermissionError('Войдите как сотрудник')
+            document=build_document(s['employee'],p.get('questionnaire',{}))
+            return self.send(document,content_type=CONSENT_MIME,download='personal-data-consent.docx')
         if path=='/api/questionnaire':
             if s['role']!='employee':raise PermissionError('Войдите как сотрудник')
             value=validate_questionnaire(p.get('questionnaire'),s)
