@@ -39,7 +39,7 @@ function parentTable(){
 function identifyForSurvey(position){
  title('Анкета сотрудника',positions[position]);app.querySelector('h1')?.remove();
  const layout=el('div',undefined,'survey-journey survey-identity'),f=el('form',undefined,'card questionnaire-form');
- f.append(el('h2','Первый шаг — ваше ФИО'),el('p','Введите полное ФИО. Если анкета заполнена не более 12 месяцев назад, сразу откроется выбор теста.','muted'));
+ f.append(el('h2','Первый шаг — ваше ФИО'));
  const name=input(f,'Фамилия, имя, отчество','text','employee');name.minLength=2;name.autocomplete='name';
  const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit);
  f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position});document.getElementById('logout').hidden=false;const status=await api('/api/questionnaire-status');if(status.required)await questionnaireForm(null);else{attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();}},submit);};
