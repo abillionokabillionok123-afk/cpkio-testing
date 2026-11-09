@@ -220,7 +220,7 @@ document.getElementById('logout').onclick=()=>action(async()=>{await api('/api/l
 
 function mainModuleIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2.5');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
- const shapes=kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
+ const shapes=kind==='qualification'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
  for(const d of shapes){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);svg.append(p);}return svg;
 }
 function mainModules(){
@@ -228,9 +228,9 @@ function mainModules(){
  const eyebrow=app.querySelector('.eyebrow');eyebrow.textContent='ООО «Парк»';
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
- for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
+ for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности'],['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
-  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
+  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='attestation'?'Открыть модуль →':'Материалы готовятся','main-module-link'));grid.append(card);
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
@@ -239,9 +239,15 @@ function trainingModule(){
  const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('training'),el('h2','Материалы готовятся'),el('p','В этом разделе будут размещены материалы для обучения сотрудников.','muted'));
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),content);
 }
+function qualificationModule(){
+ title('Требования к квалификации обслуживающего персонала аттракциона');
+ const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('qualification'),el('h2','Материалы готовятся'),el('p','В этом разделе будут размещены требования к квалификации обслуживающего персонала аттракциона.','muted'));
+ app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),content);
+}
 async function routeMainModule(){
  if(location.pathname==='/admin')return;
  if(location.hash==='#training')return trainingModule();
+ if(location.hash==='#qualification')return qualificationModule();
  if(location.hash!=='#attestation')return mainModules();
  if(!auth.role||(auth.role==='employee'&&!auth.employee))login();
  else if(auth.role==='admin')await dashboard();
