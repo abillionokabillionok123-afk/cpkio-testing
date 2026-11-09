@@ -69,7 +69,7 @@ POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Мех
 TEST_SECONDS = 600
 
 LEGACY_QUESTIONNAIRE_KEYS = ['employee', 'position', 'birth_date', 'address', 'registration', 'passport', 'phone', 'family', 'parents', 'education', 'skills', 'weaknesses', 'pc', 'experience', 'driving', 'strengths', 'shortcomings', 'hobbies', 'health', 'vacancy', 'filled_date', 'projects']
-QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество', 'text'), ('position', 'Должность', 'text'), ('birth_date', 'Дата рождения', 'date'), ('address', 'Адрес проживания', 'text'), ('family', 'Семейный статус, количество детей', 'text'), ('education', 'Образование', 'text'), ('skills', 'Полезные навыки', 'text'), ('experience', 'Общий стаж работы', 'text'), ('driving', 'Водительские права', 'text'), ('hobbies', 'Хобби и увлечения', 'text'), ('health', 'Ограничения по здоровью', 'text'), ('filled_date', 'Дата заполнения', 'date'), ('projects', 'Реализованные проекты', 'text')]
+QUESTIONNAIRE_FIELDS = [('employee', 'Фамилия, имя, отчество', 'text'), ('position', 'Должность', 'text'), ('birth_date', 'Дата рождения', 'date'), ('address', 'Адрес проживания', 'text'), ('family', 'Семейный статус, количество детей', 'text'), ('education', 'Уровень образования', 'text'), ('skills', 'Полезные навыки', 'text'), ('experience', 'Общий стаж работы', 'text'), ('driving', 'Водительские права', 'text'), ('hobbies', 'Хобби и увлечения', 'text'), ('health', 'Ограничения по здоровью', 'text'), ('filled_date', 'Дата заполнения', 'date'), ('projects', 'Реализованные проекты', 'text')]
 
 def validate_questionnaire(value, session):
     if not isinstance(value,dict):raise ValueError('Перед тестом необходимо заполнить анкету')
