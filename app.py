@@ -310,6 +310,8 @@ class Handler(BaseHTTPRequestHandler):
             extension=Path(document['filename']).suffix
             mime='application/msword' if extension=='.doc' else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             return self.send(raw,content_type=mime,download='job-instruction-'+key+extension)
+        if path=='/api/qualification-requirements':
+            return self.send(json.loads((ROOT / 'qualification-requirements.json').read_text()))
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})
         if path=='/api/questionnaire-status':
