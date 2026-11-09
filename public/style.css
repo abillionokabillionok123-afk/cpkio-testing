@@ -247,3 +247,7 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 .module-park-logo{display:block;width:180px;height:116px;object-fit:contain}
 .main-module-card.qualification>strong{max-width:980px;font-size:clamp(30px,3.6vw,44px);line-height:1.25;font-weight:800}
 @media(max-width:700px){.main-module-card.qualification>strong{font-size:28px}.main-module-card.qualification .main-module-icon{width:160px;height:104px}.module-park-logo{width:150px;height:98px}}
+
+.module-hub .hub-park-logo{display:block;width:180px;height:116px;object-fit:contain;margin:0 auto 20px;padding:10px;background:#fff;border-radius:14px}
+.main-module-card.qualification .main-module-icon{width:82px;height:82px;border-radius:20px;background:#eaf4ee}
+@media(max-width:700px){.module-hub .hub-park-logo{width:150px;height:98px}.main-module-card.qualification .main-module-icon{width:66px;height:66px}}
