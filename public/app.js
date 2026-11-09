@@ -81,7 +81,8 @@ function login(selectedPosition){
   const badges=el('div',undefined,'welcome-badges');
   for(const [icon,text] of [['◷','10–30 минут на тест'],['◎','ФИО без пароля'],['✓','Вопросы по вашей должности']]){const badge=el('span');badge.append(el('b',icon),el('span',text));badges.append(badge);}intro.append(badges);
   const list=el('div',undefined,'position-list');
-  for(const [id,name]of Object.entries(positions)){
+  for(const id of ['mechanic','electrician','operator','cashier','cleaner']){
+   const name=positions[id];
    const b=button('',()=>login(id),'position-choice'),photo=el('img'),copy=el('span',undefined,'position-copy');
    photo.src='/role-'+id+'.jpg';photo.alt='';photo.width=720;photo.height=480;
    copy.append(el('strong',name),el('span',testCount(id),'position-caption'),el('span','Выбрать →','role-cta'));b.append(photo,copy);list.append(b);
