@@ -230,7 +230,7 @@ function mainModules(){
  const grid=el('div',undefined,'main-module-grid');
  for(const [id,name,description]of [['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу'],['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
-  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
+  if(id==='qualification'){const logo=el('img',undefined,'module-park-logo');logo.src='/park-logo.png';logo.alt='ЦПКиО г. Волгограда';logo.width=180;logo.height=116;icon.append(logo);}else icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
