@@ -250,10 +250,19 @@ function qualificationModule(){
  const layout=el('div',undefined,'qualification-layout'),attractions=el('section',undefined,'card qualification-attractions');
  attractions.append(el('h2','Информация по аттракционам'));
  const label=el('label','Выберите аттракцион');label.htmlFor='qualification-attraction';
- const select=el('select');select.id=label.htmlFor;select.disabled=true;
- const placeholder=el('option','Список аттракционов будет добавлен');placeholder.value='';select.append(placeholder);
- const empty=el('div',undefined,'qualification-attraction-empty');empty.append(mainModuleIcon('qualification'),el('h3','Информация готовится'),el('p','После добавления аттракционов здесь появятся требования к квалификации механика, электрика и оператора, источники и прикреплённые документы.','muted'));
- attractions.append(label,select,empty);layout.append(content,attractions);
+ const select=el('select');select.id=label.htmlFor;
+ const placeholder=el('option','Выберите аттракцион');placeholder.value='';const tower=el('option','Башня свободного падения');tower.value='drop-tower';select.append(placeholder,tower);select.value=tower.value;
+ const example=el('section',undefined,'qualification-example');example.append(el('p','Пример заполнения','qualification-example-label'));
+ const scroll=el('div',undefined,'qualification-table-scroll'),table=el('table',undefined,'qualification-table');
+ table.append(el('caption','Требования к квалификации обслуживающего персонала аттракциона'));
+ const head=el('thead'),headRow=el('tr');for(const text of ['Аттракцион','Механик','Электрик','Оператор']){const th=el('th',text);th.scope='col';headRow.append(th);}head.append(headRow);
+ const body=el('tbody'),requirements=el('tr'),name=el('th','Башня свободного падения');name.scope='row';
+ const description=el('td','Не установлены; определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными ООО «Парк».');description.colSpan=3;requirements.append(name,description);
+ const sources=el('tr'),sourceHeading=el('th','Источник');sourceHeading.scope='row';sources.append(sourceHeading);
+ for(const role of ['механика','электрика','оператора']){const cell=el('td'),download=el('button','Скачать инструкцию','quiet qualification-file');download.type='button';download.disabled=true;download.title='Файл должностной инструкции ещё не загружен';cell.append(el('span','Должностная инструкция '+role,'qualification-file-title'),download,el('span','Файл пока не загружен','qualification-file-note'));sources.append(cell);}
+ body.append(requirements,sources);table.append(head,body);scroll.append(table);example.append(scroll);
+ select.onchange=()=>{example.hidden=select.value!=='drop-tower';};
+ attractions.append(label,select,example);layout.append(content,attractions);
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
 async function routeMainModule(){
