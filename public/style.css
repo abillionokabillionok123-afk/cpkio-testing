@@ -251,3 +251,19 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 .module-hub .hub-park-logo{display:block;width:180px;height:116px;object-fit:contain;margin:0 auto 20px;padding:10px;background:#fff;border-radius:14px}
 .main-module-card.qualification .main-module-icon{width:82px;height:82px;border-radius:20px;background:#eaf4ee}
 @media(max-width:700px){.module-hub .hub-park-logo{width:150px;height:98px}.main-module-card.qualification .main-module-icon{width:66px;height:66px}}
+
+.qualification-example{margin-top:22px}
+.qualification-example[hidden]{display:none}
+.qualification-example-label{font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:#60766f;font-weight:700;margin:0 0 12px}
+.qualification-table-scroll{overflow-x:auto}
+.qualification-table{width:100%;min-width:470px;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.qualification-table caption{font-size:17px;line-height:1.4;font-weight:700;text-align:center;color:#173344;padding:0 0 16px}
+.qualification-table th,.qualification-table td{border:1px solid #dce5df;padding:12px 9px;vertical-align:top;overflow-wrap:anywhere;line-height:1.5}
+.qualification-table thead th{background:#edf4ef;text-align:center;color:#173344;font-size:13px;text-transform:none;letter-spacing:0}
+.qualification-table tbody th{width:24%;font-size:13px;text-transform:none;letter-spacing:0;color:#173344}
+.qualification-table td[colspan]{text-align:center}
+.qualification-file-title,.qualification-file-note{display:block;font-size:12px;line-height:1.45}
+.qualification-file-title{margin-bottom:10px}
+.qualification-file-note{color:#60766f;margin-top:8px}
+.qualification-file{font-size:12px;padding:8px 6px;line-height:1.4;width:100%}
+.qualification-file:disabled{cursor:not-allowed;opacity:.6}
