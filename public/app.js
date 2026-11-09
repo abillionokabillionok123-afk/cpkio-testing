@@ -54,7 +54,7 @@ async function questionnaireForm(attraction){
  map.setAttribute('aria-label','Карта прохождения анкеты');map.append(el('h2','Ваш маршрут'),el('p','Три остановки — и к тесту!'));
  const names=['Знакомство','Опыт и навыки','Финиш'],icons=['★','★','🏆'],stops=[];
  names.forEach((name,i)=>{const stop=el('div',undefined,'survey-stop'),coin=el('span',icons[i],'survey-coin');coin.setAttribute('aria-hidden','true');stop.append(coin,el('strong',`${i+1}. ${name}`));stops.push(stop);map.append(stop);});
- const controls={},panels=[],groups=[['employee','position','birth_date','address','family'],['education','skills','experience','additional_info'],['driving','hobbies','health','filled_date','projects']];let step=0,sending=false;
+ const controls={},panels=[],groups=[['employee','position','birth_date','address','family'],['education','skills','experience','additional_info'],['driving','hobbies','health','filled_date']];let step=0,sending=false;
  function input(field){const control=el(field.type==='textarea'?'textarea':'input');control.id='survey-'+field.key;control.name=field.key;if(field.type!=='textarea')control.type=field.type;control.required=field.key!=='additional_info';control.maxLength=field.key==='additional_info'?4000:1000;if(field.type==='textarea'){control.rows=5;control.placeholder='Расскажите о себе то, что считаете важным';}controls[field.key]=control;
  if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
  if(field.key==='position'){control.value=positions[auth.position];control.readOnly=true;}
