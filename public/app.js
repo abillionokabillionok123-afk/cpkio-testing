@@ -252,7 +252,7 @@ function qualificationModule(){
  const label=el('label','Выберите аттракцион');label.htmlFor='qualification-attraction';
  const select=el('select');select.id=label.htmlFor;
  const placeholder=el('option','Выберите аттракцион');placeholder.value='';const tower=el('option','Башня свободного падения');tower.value='drop-tower';select.append(placeholder,tower);select.value=tower.value;
- const example=el('section',undefined,'qualification-example');example.append(el('p','Пример заполнения','qualification-example-label'));
+ const example=el('section',undefined,'qualification-example');
  const scroll=el('div',undefined,'qualification-table-scroll'),table=el('table',undefined,'qualification-table');
  table.append(el('caption','Требования к квалификации обслуживающего персонала аттракциона'));
  const head=el('thead'),headRow=el('tr');for(const text of ['Аттракцион','Механик','Электрик','Оператор']){const th=el('th',text);th.scope='col';headRow.append(th);}head.append(headRow);
