@@ -177,3 +177,13 @@ body:has(.survey-journey) main>.muted{margin-right:12px}
 @media(max-width:700px){.welcome-selection .welcome-message{padding:24px 18px;border-radius:16px}.welcome-selection .welcome-message h1{font-size:28px}.welcome-selection .welcome-message .welcome-greeting{padding-top:20px}.welcome-selection .welcome-message>.welcome-instruction{font-size:15px}}
 
 .welcome-selection .welcome-intro>.welcome-copyright{max-width:none;margin:16px auto 0;color:#fff;font-size:12px;line-height:1.5;text-align:center;text-shadow:0 1px 4px #002719}
+
+.survey-consent{border-top:1px solid #dce5df;margin-top:8px;padding-top:18px}
+.survey-consent h3{font-size:19px;margin:0 0 12px;line-height:1.4}
+.survey-consent .consent-text{border:1px solid #dce5df;border-radius:10px;padding:12px 14px;background:#fff}
+.consent-copy{max-height:360px;overflow:auto;margin-top:14px;padding-right:10px}
+.consent-copy p{font-size:14px;line-height:1.6;white-space:pre-line;margin:0 0 12px}
+.survey-consent .consent-download{margin-top:14px;text-align:left}
+.survey-consent .consent-check{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.5;font-weight:500;margin:18px 0 0;cursor:pointer}
+.survey-consent .consent-check input{width:20px;height:20px;flex:0 0 20px;padding:0;margin:1px 0 0;accent-color:var(--green)}
+@media(max-width:700px){.survey-consent .consent-download{width:100%;line-height:1.5}.consent-copy{max-height:300px}}
