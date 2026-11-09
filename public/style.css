@@ -189,3 +189,25 @@ body:has(.survey-journey) main>.muted{margin-right:12px}
 @media(max-width:700px){.survey-consent .consent-download{width:100%;line-height:1.5}.consent-copy{max-height:300px}}
 
 #logout{display:none}
+
+body.module-hub-background{background:linear-gradient(120deg,#003d2ced,#0a5948d9),url('/welcome-hero.jpg') center/cover fixed;color:#fff;min-height:100vh}
+.module-hub-background header{background:#fff}
+main.module-hub{max-width:1120px;min-height:calc(100vh - 68px);padding:64px 32px 28px;text-align:center}
+.module-hub>.eyebrow{color:#c8e7d8;margin-bottom:14px}
+.module-hub>h1{font-size:clamp(30px,4vw,46px);color:#fff;letter-spacing:-1px;margin-bottom:16px}
+.module-hub>.hub-intro{color:#dfede6;font-size:18px;margin:0 0 36px}
+.main-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.main-module-card{min-width:0;min-height:310px;padding:34px 28px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;background:#fff;color:#07553d;border:1px solid #ffffffb3;border-top:5px solid #f58213;border-radius:22px;box-shadow:0 14px 40px #00271c30;transition:transform .18s,box-shadow .18s}
+.main-module-card:hover{transform:translateY(-4px);box-shadow:0 20px 48px #00271c50;background:#fff}
+.main-module-icon{display:grid;place-items:center;width:82px;height:82px;border-radius:20px;background:#eaf4ee;color:#0b6659}
+.main-module-icon svg{width:48px;height:48px}
+.main-module-card>strong{font-size:34px;line-height:1.2}
+.main-module-description{font-size:16px;line-height:1.5;font-weight:400;color:#536b60;max-width:300px}
+.main-module-link{font-size:14px;font-weight:700;line-height:1.4;margin-top:auto;padding-top:12px;color:#07553d}
+.main-module-card.training{border-top-color:#7ab6a0}
+.main-module-card.training .main-module-link{color:#60766f}
+.module-hub>.hub-copyright{font-size:12px;color:#d8e8de;margin:32px 0 0}
+.module-home{margin:20px 4%}
+.training-empty{max-width:720px;margin:24px auto;text-align:center;padding:48px 28px}
+.training-empty>svg{width:64px;height:64px;color:#0b6659;margin-bottom:20px}
+@media(max-width:700px){main.module-hub{padding:36px 20px 24px}.main-module-grid{grid-template-columns:1fr;gap:18px}.main-module-card{min-height:245px;padding:26px 20px;gap:12px}.main-module-card>strong{font-size:30px}.main-module-icon{width:66px;height:66px}.main-module-icon svg{width:40px;height:40px}.module-hub>.hub-intro{margin-bottom:26px;font-size:16px}.module-home{margin:16px}.module-hub-background{background-attachment:scroll}}
