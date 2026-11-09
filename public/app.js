@@ -74,7 +74,7 @@ function login(selectedPosition){
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
  const heading=el('div',undefined,'welcome-heading');
- heading.append(el('span','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1','Проверка знаний сотрудников'));
+ heading.append(el('span','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'));
  const greeting=el('section',undefined,'welcome-greeting'),greetingTitle=el('h2','Уважаемый сотрудник!');
  greetingTitle.id='welcome-greeting-title';greeting.setAttribute('aria-labelledby',greetingTitle.id);
  const format=el('p');format.append('Оценка проводится в форме тестирования — теста из ',el('strong','15–20 вопросов'),'.');
