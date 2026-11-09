@@ -46,7 +46,7 @@ class TestingSite(unittest.TestCase):
         detail=self.request('/api/admin/attempt/'+aid,session=admin)[1]
         self.assertEqual(len(detail['questionnaire']),len(app.QUESTIONNAIRE_FIELDS))
         self.assertEqual(detail['questionnaire']['employee'],'Иванов Иван Иванович')
-        self.assertEqual(detail['questionnaire']['position'],app.POSITIONS['operator'])
+        self.assertEqual(detail['questionnaire']['position'],'Тест анкеты')
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/admin/attempts',session=admin)[1]))
         self.assertEqual(self.request('/api/start',{},employee,survey=False)[1]['id'],aid)
