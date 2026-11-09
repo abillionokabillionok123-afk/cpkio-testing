@@ -225,12 +225,12 @@ function mainModuleIcon(kind){
 }
 function mainModules(){
  title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
- const eyebrow=app.querySelector('.eyebrow');eyebrow.textContent='ООО «Парк»';
+ const eyebrow=app.querySelector('.eyebrow'),hubLogo=el('img',undefined,'hub-park-logo');hubLogo.src='/park-logo.png';hubLogo.alt='ЦПКиО г. Волгограда';hubLogo.width=180;hubLogo.height=116;eyebrow.replaceChildren(hubLogo);
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
  for(const [id,name,description]of [['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу'],['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
-  if(id==='qualification'){const logo=el('img',undefined,'module-park-logo');logo.src='/park-logo.png';logo.alt='ЦПКиО г. Волгограда';logo.width=180;logo.height=116;icon.append(logo);}else icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
+  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
