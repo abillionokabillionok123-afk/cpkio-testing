@@ -248,7 +248,8 @@ function trainingModule(){
  for(const [i,[id,name]]of trainingTopics.entries()){const item=button('',()=>{location.hash='training/'+id;},'training-topic-button');item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'),el('strong',name),el('span','→','training-topic-arrow'));list.append(item);}materials.append(list);
  layout.append(law,materials);app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
-function qualificationModule(){
+async function qualificationModule(){
+ const review=await api('/api/qualification-requirements');
  title('Требования к квалификации обслуживающего персонала аттракциона');
  const content=el('section',undefined,'card qualification-content');
  content.append(el('h2','Правовая основа'),el('p',"Федеральный закон от 02.11.2026 № 343-ФЗ «Об аттракционах»",'qualification-source'),el('h3',"Статья 17. Организация обучения и организация аттестации обслуживающего персонала аттракциона"));
@@ -262,18 +263,41 @@ function qualificationModule(){
  const select=el('select');select.id=label.htmlFor;
  const placeholder=el('option','Выберите аттракцион');placeholder.value='';select.append(placeholder);for(const attraction of attractionDirectory){const option=el('option',attraction.label);option.value=attraction.id;select.append(option);}select.value='drop-tower';
  const example=el('section',undefined,'qualification-example');
- const scroll=el('div',undefined,'qualification-table-scroll'),table=el('table',undefined,'qualification-table');
- table.append(el('caption','Требования к квалификации обслуживающего персонала аттракциона'));
- const head=el('thead'),headRow=el('tr');for(const text of ['Аттракцион','Механик','Электрик','Оператор']){const th=el('th',text);th.scope='col';headRow.append(th);}head.append(headRow);
- const body=el('tbody'),requirements=el('tr'),name=el('th',attractionDirectory.find(a=>a.id==='drop-tower').name);name.scope='rowgroup';name.rowSpan=2;
- const description=el('td','Не установлены; определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными ООО «Парк».');description.colSpan=3;requirements.append(name,description);
- const sources=el('tr');
+ const roles=[['mechanic','Механик'],['electrician','Электрик'],['operator','Оператор']];
  const instructions={"mechanic":[{"id":"mechanic","title":"Должностная инструкция механика","filename":"ДИ механика ООО Парк+.docx"},{"id":"lead-mechanic","title":"Должностная инструкция ведущего механика","filename":"ДИ ведущего механика ООО Парк+.docx"}],"electrician":[{"id":"technician-electrician","title":"Должностная инструкция техника-электрика","filename":"ДИ техник-электрик ООО Парк+.doc"},{"id":"power-engineer","title":"Должностная инструкция энергетика","filename":"ДИ энергетик ООО Парк+.doc"}],"operator":[{"id":"operator","title":"Должностная инструкция оператора-контролёра","filename":"ДИ оператор-контролер ООО Парк+.docx"},{"id":"senior-operator","title":"Должностная инструкция старшего оператора","filename":"ДИ старший оператор ООО Парк+.docx"}]};
- for(const role of ['mechanic','electrician','operator']){const cell=el('td');for(const doc of instructions[role]){const file=el('div',undefined,'qualification-instruction'),download=el('a','Скачать · '+doc.filename.split('.').pop().toUpperCase(),'button quiet qualification-file');download.href='/api/job-instructions/'+doc.id;download.download=doc.filename;download.title=doc.filename;file.append(el('span',doc.title,'qualification-file-title'),download);cell.append(file);}sources.append(cell);}
- body.append(requirements,sources);table.append(head,body);scroll.append(table);example.append(scroll);
- function showAttraction(){const selected=attractionDirectory.find(a=>a.id===select.value);example.hidden=!selected;if(selected){name.textContent=selected.name;description.textContent=selected.id==='drop-tower'?'Не установлены; определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными ООО «Парк».':'Требования к квалификации по этому аттракциону пока не добавлены.';}}
+ function entryList(entries){const list=el('ul',undefined,'qualification-requirement-list');for(const entry of entries){const item=el('li');item.append(el('span',entry.text));if(entry.refs?.length)item.append(el('span',' ['+entry.refs.map(ref=>ref.replace('e','')).join(', ')+']','qualification-reference'));list.append(item);}return list;}
+ function evidenceBlock(record){
+  const details=el('details',undefined,'qualification-evidence');details.append(el('summary','Основания: документ, разделы и страницы'),el('p',record.source,'qualification-source-name'),el('p',record.page_note,'fine'));
+  for(const [i,evidence] of record.evidence.entries()){details.append(el('h4','['+(i+1)+'] '+evidence.section+' · стр. '+evidence.pages.join(', ')));for(const excerpt of evidence.excerpts)details.append(el('p','Стр. '+excerpt.page+': «'+excerpt.text+'»','qualification-excerpt'));}
+  return details;
+ }
+ function showAttraction(){
+  const selected=attractionDirectory.find(a=>a.id===select.value);example.hidden=!selected;example.replaceChildren();if(!selected)return;
+  const record=review.records.find(r=>r.attraction_ids.includes(selected.id));
+  const confirmed=record?.status==='confirmed';
+  example.append(el('p',confirmed?'Требования подтверждены документом':record?'Источник ограничен — требования не установлены':'Документ не предоставлен или не сопоставлен','qualification-status'+(confirmed?' confirmed':' pending')));
+  const table=el('table',undefined,'qualification-table'),head=el('thead'),headRow=el('tr');
+  table.append(el('caption','Требования к квалификации обслуживающего персонала аттракциона'));
+  for(const text of ['Аттракцион',...roles.map(r=>r[1])]){const th=el('th',text);th.scope='col';headRow.append(th);}head.append(headRow);table.append(head);
+  const body=el('tbody'),rows=[];
+  if(!confirmed){const row=el('tr'),cell=el('td',record?record.note:'Соответствующая эксплуатационная документация не предоставлена либо её связь с этим объектом не подтверждена. Наличие или отсутствие требований к квалификации не установлено. Формулировка «требования не установлены; определяются должностными инструкциями» без проверки РЭ не применяется.');cell.colSpan=3;row.append(cell);rows.push(row);}
+  else{
+   if(record.common.length){const row=el('tr'),cell=el('td');cell.colSpan=3;cell.append(el('strong','Общие требования'),entryList(record.common));row.append(cell);rows.push(row);}
+   if(roles.some(([role])=>record.roles[role].length)||!record.common.length){
+    const row=el('tr');for(const [role,title]of roles){const cell=el('td');if(record.roles[role].length)cell.append(entryList(record.roles[role]));else cell.append(el('p',record.common.length?'Применяются общие требования РЭ. Дополнительные требования отдельно для этой должности в предоставленном документе не выявлены; они определяются должностной инструкцией.':'В предоставленном документе отдельные требования к квалификации этой должности не выявлены; требования определяются должностными обязанностями и должностной инструкцией ООО «Парк».','qualification-role-fallback'));row.append(cell);}rows.push(row);
+   }
+  }
+  const downloads=el('tr');
+  for(const [role]of roles){const cell=el('td');for(const doc of instructions[role]){const file=el('div',undefined,'qualification-instruction'),link=el('a','Скачать · '+doc.filename.split('.').pop().toUpperCase(),'button quiet qualification-file');link.href='/api/job-instructions/'+doc.id;link.download=doc.filename;link.title=doc.filename;file.append(el('span',doc.title,'qualification-file-title'),link);cell.append(file);}downloads.append(cell);}rows.push(downloads);
+  const name=el('th',selected.name);name.scope='rowgroup';name.rowSpan=rows.length;rows[0].prepend(name);body.append(...rows);table.append(body);
+  const scroll=el('div',undefined,'qualification-table-scroll');scroll.append(table);example.append(scroll);
+  if(record){if(confirmed&&record.note)example.append(el('p',record.note,'qualification-review-note'));example.append(evidenceBlock(record));}
+ }
+ const unassigned=review.records.filter(r=>!r.attraction_ids.length),unmatched=el('details',undefined,'qualification-unmatched');
+ unmatched.append(el('summary','Документы, требующие сопоставления с перечнем ('+unassigned.length+')'));
+ for(const record of unassigned){const section=el('section',undefined,'qualification-unmatched-item');section.append(el('h3',record.source),el('p',record.note,'qualification-review-note'));if(record.common.length)section.append(el('h4','Найдено в документе'),entryList(record.common));for(const [role,title]of roles)if(record.roles[role].length)section.append(el('h4',title),entryList(record.roles[role]));section.append(evidenceBlock(record));unmatched.append(section);}
  select.onchange=showAttraction;showAttraction();
- attractions.append(label,select,example);layout.append(content,attractions);
+ attractions.append(label,select,example,unmatched);layout.append(content,attractions);
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
 function trainingTopicModule(id){
