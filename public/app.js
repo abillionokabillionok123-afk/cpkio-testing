@@ -230,14 +230,20 @@ function mainModules(){
  const grid=el('div',undefined,'main-module-grid');
  for(const [id,name,description]of [['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу'],['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
-  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
+  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span','Открыть модуль →','main-module-link'));grid.append(card);
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
 function trainingModule(){
  title('Обучение','Учебные материалы и подготовка сотрудников');
- const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('training'),el('h2','Материалы готовятся'),el('p','В этом разделе будут размещены материалы для обучения сотрудников.','muted'));
- app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),content);
+ const layout=el('div',undefined,'qualification-layout training-layout'),law=el('section',undefined,'card qualification-content');
+ law.append(el('h2','Правовая основа'),el('p','Федеральный закон от 02.11.2026 № 343-ФЗ «Об аттракционах»','qualification-source'),el('h3','Статья 17. Организация обучения и организация аттестации обслуживающего персонала аттракциона'));
+ const quote=el('blockquote',undefined,'qualification-law'),points=[[{"text":"1. Квалификация обслуживающего персонала аттракциона должна соответствовать требованиям к квалификации обслуживающего персонала аттракциона, указанным в эксплуатационной документации аттракциона. В случае отсутствия в эксплуатационной документации аттракциона требований к квалификации обслуживающего персонала аттракциона требования к квалификации обслуживающего персонала аттракциона определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными эксплуатантом аттракциона. ","bold":false}],[{"text":"2. ","bold":false},{"text":"Обслуживающий персонал аттракциона перед допуском к работе с аттракционом должен быть обучен безопасной эксплуатации аттракциона, действиям в нештатных ситуациях, наступивших в момент эксплуатации аттракциона, действиям по обеспечению доступа инвалидов к аттракционам","bold":true},{"text":" и быть аттестованным. Обязанности по организации обучения и организации аттестации обслуживающего персонала аттракциона лежат на эксплуатанте аттракциона. Аттестация обслуживающего персонала аттракциона может быть проведена эксплуатантом аттракциона. ","bold":false}],[{"text":"3. Эксплуатант аттракциона самостоятельно определяет возможные формы и методы обучения обслуживающего персонала аттракциона, а также место и срок обучения. ","bold":false}],[{"text":"4. Сведения об обучении обслуживающего персонала аттракциона работе с аттракционом и об аттестации обслуживающего персонала аттракциона фиксируются эксплуатантом аттракциона в журнале учета ежедневного допуска аттракциона к эксплуатации. ","bold":false}]];
+ for(const runs of points){const paragraph=el('p');for(const run of runs){if(run.bold)paragraph.append(el('strong',run.text));else paragraph.append(document.createTextNode(run.text));}quote.append(paragraph);}
+ law.append(quote);
+ const materials=el('section',undefined,'card qualification-attractions');materials.append(el('h2','Учебные материалы'));
+ const empty=el('div',undefined,'qualification-attraction-empty');empty.append(mainModuleIcon('training'),el('h3','Материалы готовятся'),el('p','Здесь будут размещены материалы для обучения сотрудников.','muted'));materials.append(empty);
+ layout.append(law,materials);app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
 function qualificationModule(){
  title('Требования к квалификации обслуживающего персонала аттракциона');
