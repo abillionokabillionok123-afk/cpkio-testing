@@ -1,5 +1,5 @@
 """ЦПКиО: сервер тестирования. Только стандартная библиотека Python."""
-import csv, hashlib, hmac, io, json, os, secrets, sqlite3, time
+import base64, csv, hashlib, hmac, io, json, os, secrets, sqlite3, time
 from contextlib import contextmanager
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
+JOB_INSTRUCTIONS = json.loads((ROOT / 'job-instructions.json').read_text())
 BANK = json.loads((ROOT / 'bank.json').read_text())
 QUESTIONS = {q['id']: q for q in BANK['questions']}
 COASTER = json.loads((ROOT / 'coaster.json').read_text())
@@ -301,6 +302,14 @@ class Handler(BaseHTTPRequestHandler):
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png','woff':'font/woff'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
+        if path.startswith('/api/job-instructions/'):
+            key=path.rsplit('/',1)[1]
+            document=JOB_INSTRUCTIONS.get(key)
+            if not document:return self.send({'error':'Документ не найден'},404)
+            raw=base64.b64decode(document['data'],validate=True)
+            extension=Path(document['filename']).suffix
+            mime='application/msword' if extension=='.doc' else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            return self.send(raw,content_type=mime,download='job-instruction-'+key+extension)
         if path=='/api/me':
             s=self.session(); return self.send({'role':s['role'],'csrf':s['csrf'],'employee':s['employee'],'position':s['position']} if s else {'role':None})
         if path=='/api/questionnaire-status':
