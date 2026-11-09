@@ -14,6 +14,9 @@ class TestingSite(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.tmp.cleanup()
 
+    def setUp(self):
+        app.LIMITS.clear()
+
     def request(self,path,data=None,session=None,csrf=True,extra=None,survey=True):
         if path=='/api/start' and isinstance(data,dict) and survey and 'questionnaire' not in data:
             data=dict(data,questionnaire={k:('1990-01-01' if k=='birth_date' else 'Тест анкеты') for k,_,_ in app.QUESTIONNAIRE_FIELDS})
