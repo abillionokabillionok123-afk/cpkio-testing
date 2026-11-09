@@ -228,7 +228,7 @@ function mainModules(){
  const eyebrow=app.querySelector('.eyebrow');eyebrow.textContent='ООО «Парк»';
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
- for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности'],['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу']]){
+ for(const [id,name,description]of [['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу'],['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
   icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
  }
