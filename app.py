@@ -75,7 +75,7 @@ def validate_questionnaire(value, session):
     if not isinstance(value,dict):raise ValueError('Перед тестом необходимо заполнить анкету')
     result={}
     for key,label,kind in QUESTIONNAIRE_FIELDS:
-        if key in ('employee','position','filled_date'):continue
+        if key in ('employee','filled_date'):continue
         if key=='additional_info':
             text=value.get(key,'')
             if not isinstance(text,str) or len(text)>4000:
@@ -92,7 +92,7 @@ def validate_questionnaire(value, session):
         today=datetime.now(timezone(timedelta(hours=3))).date()
         if birth>today or birth.year<1900:raise ValueError()
     except ValueError:raise ValueError('Укажите корректную дату рождения')
-    result.update(employee=session['employee'],position=POSITIONS[session['position']],filled_date=today.isoformat())
+    result.update(employee=session['employee'],filled_date=today.isoformat())
     return result
 
 def recent_questionnaire(c, employee, today=None):
