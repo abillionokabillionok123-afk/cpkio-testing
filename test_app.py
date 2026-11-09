@@ -17,6 +17,7 @@ class TestingSite(unittest.TestCase):
     def request(self,path,data=None,session=None,csrf=True,extra=None,survey=True):
         if path=='/api/start' and isinstance(data,dict) and survey and 'questionnaire' not in data:
             data=dict(data,questionnaire={k:('1990-01-01' if k=='birth_date' else 'Тест анкеты') for k,_,_ in app.QUESTIONNAIRE_FIELDS})
+            data['questionnaire'].update(personal_data_consent=True,consent_version=app.CONSENT_VERSION)
         c=http.client.HTTPConnection('127.0.0.1',self.port);headers={'Content-Type':'application/json'}
         if session:
             headers['Cookie']=session['cookie']
@@ -34,7 +35,9 @@ class TestingSite(unittest.TestCase):
 
     def test_questionnaire_required_and_private(self):
         employee=self.login();admin=self.login('admin')
-        with app.db() as c:c.execute("UPDATE attempts SET questionnaire='{}'")
+        with app.db() as c:
+            c.execute("UPDATE attempts SET questionnaire='{}'")
+            c.execute('DELETE FROM questionnaires')
         for payload in ({}, {'questionnaire':{}}, {'questionnaire':{'birth_date':'1990-01-01'}}):
             self.assertEqual(self.request('/api/start',payload,employee,survey=False)[0],400)
         self.assertIsNone(self.request('/api/current',session=employee)[1])
@@ -44,7 +47,7 @@ class TestingSite(unittest.TestCase):
         self.assertNotIn('questionnaire',a)
         self.assertEqual(self.request('/api/admin/attempt/'+aid,session=employee)[0],403)
         detail=self.request('/api/admin/attempt/'+aid,session=admin)[1]
-        self.assertEqual(len(detail['questionnaire']),len(app.QUESTIONNAIRE_FIELDS))
+        self.assertEqual(len(detail['questionnaire']),len(app.QUESTIONNAIRE_FIELDS)+1)
         self.assertEqual(detail['questionnaire']['employee'],'Иванов Иван Иванович')
         self.assertEqual(detail['questionnaire']['position'],'Тест анкеты')
         self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
@@ -73,7 +76,7 @@ class TestingSite(unittest.TestCase):
             q['filled_date']=original
             c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
 
-    def test_revised_questionnaire_fields_and_legacy_reuse(self):
+    def test_revised_fields_and_legacy_requires_consent(self):
         keys={k for k,_,_ in app.QUESTIONNAIRE_FIELDS}
         self.assertTrue({'registration','passport','phone','pc','strengths','shortcomings','vacancy','weaknesses'}.isdisjoint(keys))
         self.assertNotIn('habits',keys)
@@ -83,12 +86,14 @@ class TestingSite(unittest.TestCase):
         with app.db() as c:
             legacy={k:'Тест' for k in app.LEGACY_QUESTIONNAIRE_KEYS}
             legacy['filled_date']=app.recent_questionnaire(c,'Иванов Иван Иванович')['filled_date']
-            c.execute('UPDATE attempts SET questionnaire=? WHERE id=?',(json.dumps(legacy),a['id']))
-            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
+            c.execute('DELETE FROM questionnaires')
+            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(legacy),))
+            self.assertIsNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
 
     def test_questionnaire_saved_before_test(self):
         employee=self.login()
         data={k:('1990-01-01' if k=='birth_date' else 'Тест') for k,_,_ in app.QUESTIONNAIRE_FIELDS}
+        data.update(personal_data_consent=True,consent_version=app.CONSENT_VERSION)
         self.assertEqual(self.request('/api/questionnaire',{'questionnaire':{}},employee)[0],400)
         self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee,csrf=False)[0],403)
         self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee)[0],200)
@@ -99,6 +104,52 @@ class TestingSite(unittest.TestCase):
         self.assertFalse(self.request('/api/questionnaire-status',session=other)[1]['required'])
         self.assertEqual(self.request('/api/start',{},other,survey=False)[0],200)
         with app.db() as c:c.execute('DELETE FROM questionnaires')
+
+
+    def test_consent_required_versioned_and_optional_description(self):
+        import time
+        employee=self.login()
+        data={k:('1990-01-01' if k=='birth_date' else 'Тест') for k,_,_ in app.QUESTIONNAIRE_FIELDS if k!='additional_info'}
+        for flag in (None,False,'true',1):
+            value=dict(data,personal_data_consent=flag,consent_version=app.CONSENT_VERSION)
+            self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],400)
+        value=dict(data,personal_data_consent=True,consent_version='stale')
+        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],400)
+        value['consent_version']=app.CONSENT_VERSION
+        before=int(time.time())
+        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],200)
+        with app.db() as c:
+            saved=json.loads(c.execute('SELECT questionnaire FROM questionnaires WHERE employee=?',('иванов иван иванович',)).fetchone()['questionnaire'])
+            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
+            self.assertEqual(saved['additional_info'],'')
+            self.assertEqual(saved['personal_data_consent']['version'],app.CONSENT_VERSION)
+            self.assertTrue(before<=saved['personal_data_consent']['accepted_at']<=int(time.time()))
+
+    def test_consent_template_and_download(self):
+        import io,zipfile
+        import xml.etree.ElementTree as ET
+        employee=self.login()
+        self.assertEqual(self.request('/api/consent-template')[0],403)
+        status,template,_=self.request('/api/consent-template',session=employee)
+        self.assertEqual(status,200)
+        self.assertIn('ИИ-агентов',template['text'])
+        self.assertEqual(template['version'],app.CONSENT_VERSION)
+        self.assertEqual(self.request('/api/consent-document',{'questionnaire':{}},employee,csrf=False)[0],403)
+        self.assertEqual(self.request('/api/consent-document',{'questionnaire':{'birth_date':'wrong'}},employee)[0],400)
+        c=http.client.HTTPConnection('127.0.0.1',self.port)
+        c.request('POST','/api/consent-document',json.dumps({'questionnaire':{'employee':'Подмена ФИО','birth_date':'1990-01-02'}}),{'Content-Type':'application/json','Cookie':employee['cookie'],'X-CSRF-Token':employee['csrf']})
+        response=c.getresponse();raw=response.read()
+        self.assertEqual(response.status,200)
+        self.assertIn('attachment',response.getheader('Content-Disposition'))
+        self.assertEqual(response.getheader('Cache-Control'),'no-store')
+        c.close()
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            root=ET.fromstring(z.read('word/document.xml'))
+        text=''.join(root.itertext())
+        self.assertIn('Иванов Иван Иванович',text)
+        self.assertIn('02.01.1990',text)
+        self.assertNotIn('Подмена ФИО',text)
+        self.assertIn('ИИ-агентов',text)
 
     def test_full_flow_security_and_review(self):
         employee=self.login();other=self.login();admin=self.login('admin')
