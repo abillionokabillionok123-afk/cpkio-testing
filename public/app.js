@@ -74,7 +74,7 @@ function login(selectedPosition){
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
- intro.append(el('span','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted'));
+ intro.append(el('span','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted'));
  layout.classList.add(selectedPosition?'welcome-identification':'welcome-selection');
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
@@ -97,7 +97,7 @@ function login(selectedPosition){
 }
 function legacyLogin(){
  stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
- intro.append(el('div','ЦЕНТР ПОДГОТОВКИ КОМАНДЫ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
+ intro.append(el('div','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
  const features=el('div',undefined,'feature-grid');for(const [a,b]of[['15–30','вопросов в билете'],['13 + 2','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
  const f=el('form',undefined,'card');f.append(el('span',admin?'Раздел руководителя':'Проверка знаний · 3 аттракциона','pill'),el('h2',admin?'Вход руководителя':'Начать проверку'),el('p',admin?'Войдите с паролем администратора.':'Вопросы выдаются по одному. Результат и разбор появятся после завершения.','muted'));
  let name,position,pass;
