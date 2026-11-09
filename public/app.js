@@ -74,7 +74,14 @@ function login(selectedPosition){
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
- intro.append(el('span','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1','Проверка знаний сотрудников'),el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted'));
+ const heading=el('div',undefined,'welcome-heading');
+ heading.append(el('span','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1','Проверка знаний сотрудников'));
+ const greeting=el('section',undefined,'welcome-greeting'),greetingTitle=el('h2','Уважаемый сотрудник!');
+ greetingTitle.id='welcome-greeting-title';greeting.setAttribute('aria-labelledby',greetingTitle.id);
+ const format=el('p');format.append('Оценка проводится в форме тестирования — теста из ',el('strong','15–20 вопросов'),'.');
+ const rules=el('p');rules.append('Для успешного прохождения теста отводится ',el('strong','15–20 минут'),', допускается сделать ',el('strong','две ошибки'),'.');
+ greeting.append(greetingTitle,el('p','Настоящий модуль предназначен для оценки знаний по направлениям, соответствующим Вашей должности.'),format,rules,el('p','Будьте внимательны!','welcome-attention'),el('p','Успешного прохождения тестирования!','welcome-wish'));
+ intro.append(heading,greeting,el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted welcome-instruction'));
  layout.classList.add(selectedPosition?'welcome-identification':'welcome-selection');
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
