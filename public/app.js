@@ -234,6 +234,7 @@ function mainModules(){
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
+const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 function trainingModule(){
  title('Обучение','Учебные материалы и подготовка сотрудников');
  const layout=el('div',undefined,'qualification-layout training-layout'),law=el('section',undefined,'card qualification-content');
@@ -242,7 +243,8 @@ function trainingModule(){
  for(const runs of points){const paragraph=el('p');for(const run of runs){if(run.bold)paragraph.append(el('strong',run.text));else paragraph.append(document.createTextNode(run.text));}quote.append(paragraph);}
  law.append(quote);
  const materials=el('section',undefined,'card qualification-attractions');materials.append(el('h2','Учебные материалы'));
- const empty=el('div',undefined,'qualification-attraction-empty');empty.append(mainModuleIcon('training'),el('h3','Материалы готовятся'),el('p','Здесь будут размещены материалы для обучения сотрудников.','muted'));materials.append(empty);
+ const list=el('div',undefined,'training-topic-list');
+ for(const [i,[id,name]]of trainingTopics.entries()){const item=button('',()=>{location.hash='training/'+id;},'training-topic-button');item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'),el('strong',name),el('span','→','training-topic-arrow'));list.append(item);}materials.append(list);
  layout.append(law,materials);app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
 function qualificationModule(){
@@ -271,8 +273,15 @@ function qualificationModule(){
  attractions.append(label,select,example);layout.append(content,attractions);
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
+function trainingTopicModule(id){
+ const topic=trainingTopics.find(([key])=>key===id);if(!topic)return trainingModule();
+ title(topic[1],'Обучение сотрудников');
+ const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('training'),el('h2','Материалы готовятся'),el('p','Учебные материалы по этому направлению будут добавлены в раздел.','muted'));
+ app.append(button('← К направлениям обучения',()=>{location.hash='training';},'quiet'),content);
+}
 async function routeMainModule(){
  if(location.pathname==='/admin')return;
+ if(location.hash.startsWith('#training/'))return trainingTopicModule(location.hash.slice('#training/'.length));
  if(location.hash==='#training')return trainingModule();
  if(location.hash==='#qualification')return qualificationModule();
  if(location.hash!=='#attestation')return mainModules();
