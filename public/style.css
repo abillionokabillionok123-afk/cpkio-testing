@@ -163,3 +163,15 @@ body:has(.survey-journey) main{text-align:center}
 body:has(.survey-journey) main>h1{margin:8px auto}
 body:has(.survey-journey) main>.muted{margin-right:12px}
 .survey-journey{text-align:left}
+
+/* One centered welcome panel. */
+.welcome-selection .welcome-intro{display:block;min-height:0;padding-top:28px;padding-bottom:28px;text-align:center}
+.welcome-selection .welcome-message{max-width:1000px;margin:0 auto;padding:30px 40px;background:rgba(255,255,255,.96);border:1px solid #ffffffb3;border-top:4px solid #f58213;border-radius:20px;box-shadow:0 12px 32px #00271930}
+.welcome-selection .welcome-message .eyebrow{color:#17634c}
+.welcome-selection .welcome-message h1{max-width:none;margin:12px auto 0;color:#07553d;font-size:clamp(28px,3vw,40px)}
+.welcome-selection .welcome-message .welcome-greeting{max-width:840px;margin:0 auto;padding:24px 0 0;border:0;border-radius:0;box-shadow:none;background:transparent;text-align:center}
+.welcome-selection .welcome-message .welcome-greeting h2{margin-bottom:14px}
+.welcome-selection .welcome-message .welcome-greeting p{margin-bottom:10px}
+.welcome-selection .welcome-message .welcome-greeting .welcome-wish{margin-bottom:0}
+.welcome-selection .welcome-message>.welcome-instruction{max-width:none;margin:22px 0 0;padding-top:18px;border-top:1px solid #d9e5de;color:#07553d;font-weight:600;font-size:16px;text-align:center}
+@media(max-width:700px){.welcome-selection .welcome-message{padding:24px 18px;border-radius:16px}.welcome-selection .welcome-message h1{font-size:28px}.welcome-selection .welcome-message .welcome-greeting{padding-top:20px}.welcome-selection .welcome-message>.welcome-instruction{font-size:15px}}
