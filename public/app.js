@@ -9,7 +9,7 @@ function showError(msg){const e=document.getElementById('error');e.textContent=m
 async function api(path,payload){const r=await fetch(path,{method:payload===undefined?'GET':'POST',headers:payload===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':auth.csrf||''},body:payload===undefined?undefined:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка соединения');return data;}
 async function action(fn,button){if(button)button.disabled=true;try{await fn();}catch(e){showError(e.message);}finally{if(button)button.disabled=false;}}
 function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.onclick=()=>action(()=>fn(b),b);return b;}
-function title(t,sub){document.body.classList.remove('home-background');app.classList.remove('module-selection');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
+function title(t,sub){document.body.classList.remove('home-background','module-hub-background');app.classList.remove('module-selection','module-hub');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);app.classList.add('module-selection');app.querySelector('.eyebrow')?.remove();
@@ -80,7 +80,7 @@ async function questionnaireForm(attraction){
  layout.append(map,f);app.append(button(attraction?'← Выбрать другой тест':'← Изменить ФИО',attraction?chooseModule:()=>identifyForSurvey(auth.position),'quiet'),layout);show(0);
 }
 function login(selectedPosition){
- app.classList.remove('module-selection');
+ document.body.classList.remove('module-hub-background');app.classList.remove('module-selection','module-hub');
  if(location.pathname==='/admin')return legacyLogin();
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
@@ -217,5 +217,45 @@ async function review(id){const a=await api('/api/admin/attempt/'+id);title(a.em
  for(const q of a.questions){const card=el('section',undefined,'card review');card.append(el('h3',q.question));questionImage(card,q);const given=a.answers[q.id];const opt=q.options.find(x=>x.id===given);card.append(el('p','Ответ сотрудника: '+(opt?opt.id+'. '+opt.text:(given||'Не отправлен — 0 баллов')),'answer-text'));const expected=q.options.find(x=>x.id===q.answer);card.append(el('p','Эталон: '+(expected?expected.id+'. '+expected.text:q.criteria)),el('p',q.source,'fine'));
  if(!q.options.length&&given){const f=el('form'),old=a.reviews[q.id];const l=el('label','Обоснование оценки');l.htmlFor='note-'+q.id;const note=el('textarea');note.id=l.htmlFor;note.maxLength=2000;note.required=true;note.value=old?.note||'';f.append(l,note);const sl=el('label','Оценка');sl.htmlFor='score-'+q.id;const select=el('select');select.id=sl.htmlFor;for(const [v,t] of [['','Выберите оценку'],['1','1 — соответствует критериям'],['0','0 — не соответствует критериям']]){const o=el('option',t);o.value=v;select.append(o);}select.value=old?String(old.score):'';select.required=true;f.append(sl,select);const save=el('button',old?'Обновить оценку':'Сохранить оценку','full');save.type='submit';f.append(save);f.onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/admin/review',{attempt:id,question:q.id,score:Number(select.value),note:note.value});await review(id);},save);};card.append(f);}app.append(card);}}
 document.getElementById('logout').onclick=()=>action(async()=>{await api('/api/logout',{});stopTimer();auth={};attempt=null;document.getElementById('logout').hidden=true;login();});
-action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');document.getElementById('logout').hidden=!auth.role;if(!auth.role||(auth.role==='employee'&&!auth.employee))return login();if(location.pathname==='/admin'){if(auth.role==='admin')return dashboard();title('Раздел руководителя','Для просмотра результатов войдите с паролем руководителя.');app.append(button('Сменить пользователя',async()=>{await api('/api/logout',{});auth={};login();}));return;}if(auth.role==='admin')return dashboard();attempt=await api('/api/current');if(attempt)renderAttempt();else chooseModule();});
 
+function mainModuleIcon(kind){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2.5');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+ const shapes=kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
+ for(const d of shapes){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);svg.append(p);}return svg;
+}
+function mainModules(){
+ title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
+ const eyebrow=app.querySelector('.eyebrow');eyebrow.textContent='ООО «Парк»';
+ app.append(el('p','Выберите модуль для работы','muted hub-intro'));
+ const grid=el('div',undefined,'main-module-grid');
+ for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
+  const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
+  icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span',id==='training'?'Материалы готовятся':'Открыть модуль →','main-module-link'));grid.append(card);
+ }
+ app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
+}
+function trainingModule(){
+ title('Обучение','Учебные материалы и подготовка сотрудников');
+ const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('training'),el('h2','Материалы готовятся'),el('p','В этом разделе будут размещены материалы для обучения сотрудников.','muted'));
+ app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),content);
+}
+async function routeMainModule(){
+ if(location.pathname==='/admin')return;
+ if(location.hash==='#training')return trainingModule();
+ if(location.hash!=='#attestation')return mainModules();
+ if(!auth.role||(auth.role==='employee'&&!auth.employee))login();
+ else if(auth.role==='admin')await dashboard();
+ else{attempt=await api('/api/current');if(attempt)renderAttempt();else chooseModule();}
+ app.prepend(button('← К выбору модуля',()=>{location.hash='';},'quiet module-home'));
+}
+window.addEventListener('hashchange',()=>action(routeMainModule));
+action(async()=>{
+ modules=await api('/api/modules');auth=await api('/api/me');document.getElementById('logout').hidden=!auth.role;
+ if(location.pathname==='/admin'){
+  if(auth.role==='admin')return dashboard();
+  if(!auth.role)return legacyLogin();
+  title('Раздел руководителя','Для просмотра результатов войдите с паролем руководителя.');
+  app.append(button('Сменить пользователя',async()=>{await api('/api/logout',{});auth={};login();}));return;
+ }
+ await routeMainModule();
+});
