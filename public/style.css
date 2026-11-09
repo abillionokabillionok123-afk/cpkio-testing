@@ -228,3 +228,17 @@ main.module-hub{max-width:1120px;min-height:calc(100vh - 68px);padding:64px 32px
 .qualification-law strong{font-weight:700}
 .main-module-card.qualification .main-module-link{color:#07553d}
 @media(max-width:700px){.qualification-content{padding:24px 20px}.qualification-content h3{font-size:18px}.qualification-law{font-size:15px}}
+
+body:has(.qualification-layout) main{max-width:1440px;padding:40px 32px 60px}
+body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3vw,40px);line-height:1.2}
+.qualification-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:24px}
+.qualification-layout>.qualification-content{max-width:none;margin:0;padding:28px}
+.qualification-layout>.qualification-attractions{min-width:0;padding:28px}
+.qualification-attractions h2{font-size:23px;margin-bottom:20px}
+.qualification-attractions>label{margin-top:0}
+.qualification-attractions>select{color:#60766f;cursor:not-allowed}
+.qualification-attraction-empty{text-align:center;padding:36px 8px 12px}
+.qualification-attraction-empty>svg{width:56px;height:56px;color:#749b87}
+.qualification-attraction-empty h3{font-size:19px;margin:18px 0 10px}
+.qualification-attraction-empty p{font-size:15px;margin:0;line-height:1.65}
+@media(max-width:900px){.qualification-layout{grid-template-columns:1fr}body:has(.qualification-layout) main{padding:32px 20px 44px}.qualification-layout>.qualification-content,.qualification-layout>.qualification-attractions{padding:24px 20px}}
