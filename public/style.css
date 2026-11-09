@@ -157,3 +157,9 @@ body:has(.survey-identity) main>.quiet{margin-left:0;margin-top:8px;margin-botto
 .welcome-selection .welcome-instruction{grid-column:1/-1}
 @media(max-width:1000px){.welcome-selection .welcome-intro{grid-template-columns:1fr;gap:20px}.welcome-selection .welcome-greeting{max-width:720px}.welcome-selection .welcome-instruction{grid-row:2}.welcome-selection .welcome-greeting{grid-row:3}}
 @media(max-width:700px){.welcome-selection .welcome-greeting{padding:22px 20px;border-radius:14px}.welcome-selection .welcome-greeting p{font-size:15px}.welcome-selection .welcome-greeting h2{font-size:24px}}
+
+/* Center the questionnaire heading and employee controls. */
+body:has(.survey-journey) main{text-align:center}
+body:has(.survey-journey) main>h1{margin:8px auto}
+body:has(.survey-journey) main>.muted{margin-right:12px}
+.survey-journey{text-align:left}
