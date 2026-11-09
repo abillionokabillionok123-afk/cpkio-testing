@@ -144,3 +144,16 @@ body:has(.survey-identity) main>.muted{margin-right:16px}
 body:has(.survey-identity) main>.quiet{margin-left:0;margin-top:8px;margin-bottom:8px}
 
 .attraction-choice .module-photo{display:block;width:160px;height:100px;object-fit:cover;border-radius:12px;margin:0 auto 14px;flex-shrink:0}.attraction-choice img[src='/module-drop-tower.jpg']{object-fit:contain;background:#edf2f4}.attraction-choice img[src='/module-seventh-heaven.jpg']{object-position:center 58%}
+
+/* Employee welcome message on the home hero. */
+.welcome-selection .welcome-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,540px);gap:20px 40px;align-items:center}
+.welcome-selection .welcome-heading{min-width:0}
+.welcome-selection .welcome-greeting{padding:26px 30px;background:rgba(255,255,255,.96);border:1px solid rgba(255,255,255,.7);border-left:5px solid #f58213;border-radius:18px;box-shadow:0 12px 32px #00271930;color:#173d31}
+.welcome-selection .welcome-greeting h2{font-size:clamp(23px,2vw,29px);line-height:1.2;color:#07553d;margin:0 0 16px;letter-spacing:-.4px}
+.welcome-selection .welcome-greeting p{font-size:16px;line-height:1.55;color:#294d40;margin:0 0 12px;max-width:none}
+.welcome-selection .welcome-greeting strong{font-weight:800;color:#07553d}
+.welcome-selection .welcome-greeting .welcome-attention{font-weight:700;color:#9a4200;margin-bottom:6px}
+.welcome-selection .welcome-greeting .welcome-wish{font-weight:700;color:#07553d;margin-bottom:0}
+.welcome-selection .welcome-instruction{grid-column:1/-1}
+@media(max-width:1000px){.welcome-selection .welcome-intro{grid-template-columns:1fr;gap:20px}.welcome-selection .welcome-greeting{max-width:720px}.welcome-selection .welcome-instruction{grid-row:2}.welcome-selection .welcome-greeting{grid-row:3}}
+@media(max-width:700px){.welcome-selection .welcome-greeting{padding:22px 20px;border-radius:14px}.welcome-selection .welcome-greeting p{font-size:15px}.welcome-selection .welcome-greeting h2{font-size:24px}}
