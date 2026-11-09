@@ -258,7 +258,7 @@ function qualificationModule(){
  const head=el('thead'),headRow=el('tr');for(const text of ['Аттракцион','Механик','Электрик','Оператор']){const th=el('th',text);th.scope='col';headRow.append(th);}head.append(headRow);
  const body=el('tbody'),requirements=el('tr'),name=el('th','Башня свободного падения');name.scope='row';
  const description=el('td','Не установлены; определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными ООО «Парк».');description.colSpan=3;requirements.append(name,description);
- const sources=el('tr'),sourceHeading=el('th','Источник');sourceHeading.scope='row';sources.append(sourceHeading);
+ const sources=el('tr'),sourceHeading=el('th','');sourceHeading.scope='row';sources.append(sourceHeading);
  for(const role of ['механика','электрика','оператора']){const cell=el('td'),download=el('button','Скачать инструкцию','quiet qualification-file');download.type='button';download.disabled=true;download.title='Файл должностной инструкции ещё не загружен';cell.append(el('span','Должностная инструкция '+role,'qualification-file-title'),download,el('span','Файл пока не загружен','qualification-file-note'));sources.append(cell);}
  body.append(requirements,sources);table.append(head,body);scroll.append(table);example.append(scroll);
  select.onchange=()=>{example.hidden=select.value!=='drop-tower';};
