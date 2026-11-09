@@ -278,3 +278,11 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 .qualification-content .qualification-law p:last-child{margin-bottom:0}
 .qualification-content .qualification-law strong{font-weight:700;color:#29483a}
 @media(max-width:700px){.qualification-layout>.qualification-content{padding:18px}.qualification-content h3{font-size:13px}.qualification-content .qualification-law,.qualification-content .qualification-law p{font-size:12px}}
+
+.training-topic-list{display:grid;gap:16px}
+.training-topic-button{display:flex;align-items:center;gap:16px;width:100%;min-height:128px;padding:22px 20px;background:#f3f8f5;border:1px solid #cddfd4;border-radius:14px;color:#07553d;text-align:left;transition:background .15s,border-color .15s}
+.training-topic-button:hover{background:#e5f2ea;border-color:#7eaf95}
+.training-topic-number{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:#0b6659;color:white;font-size:16px;font-weight:700}
+.training-topic-button>strong{flex:1;min-width:0;font-size:18px;line-height:1.45;font-weight:700}
+.training-topic-arrow{flex-shrink:0;font-size:24px}
+@media(max-width:700px){.training-topic-button{padding:18px 14px;gap:12px;min-height:120px}.training-topic-button>strong{font-size:16px}.training-topic-number{flex-basis:34px;width:34px;height:34px;font-size:14px}.training-topic-arrow{font-size:20px}}
