@@ -286,3 +286,6 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 .training-topic-button>strong{flex:1;min-width:0;font-size:18px;line-height:1.45;font-weight:700}
 .training-topic-arrow{flex-shrink:0;font-size:24px}
 @media(max-width:700px){.training-topic-button{padding:18px 14px;gap:12px;min-height:120px}.training-topic-button>strong{font-size:16px}.training-topic-number{flex-basis:34px;width:34px;height:34px;font-size:14px}.training-topic-arrow{font-size:20px}}
+
+.qualification-instruction+.qualification-instruction{margin-top:18px;padding-top:14px;border-top:1px solid #dce5df}
+.qualification-instruction .qualification-file{display:block;text-align:center}
