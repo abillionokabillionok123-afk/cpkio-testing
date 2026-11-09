@@ -57,7 +57,7 @@ async function questionnaireForm(attraction){
  const controls={},panels=[],groups=[['employee','position','birth_date','address','family'],['education','skills','experience','additional_info'],['driving','hobbies','health','filled_date']];let step=0,sending=false;
  function input(field){const control=el(field.type==='textarea'?'textarea':'input');control.id='survey-'+field.key;control.name=field.key;if(field.type!=='textarea')control.type=field.type;control.required=field.key!=='additional_info';control.maxLength=field.key==='additional_info'?4000:1000;if(field.type==='textarea'){control.rows=5;control.placeholder='Расскажите о себе то, что считаете важным';}controls[field.key]=control;
  if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
- if(field.key==='position'){control.value=positions[auth.position];control.readOnly=true;}
+ if(field.key==='position'){control.value=positions[auth.position];}
  if(field.key==='filled_date'){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(parts.map(p=>[p.type,p.value]));control.value=`${v.year}-${v.month}-${v.day}`;control.readOnly=true;}
  return control;}
  groups.forEach((group,i)=>{const panel=el('section',undefined,'survey-stage');panel.append(el('h2',`${names[i]} · этап ${i+1} из 3`));group.forEach((key,j)=>{const block=el('div',undefined,'survey-field');if(key==='additional_info')block.classList.add('survey-wide');{const field=fields.find(x=>x.key===key),label=el('label',`${j+1}. ${field.label}`);label.htmlFor='survey-'+key;block.append(label,input(field));}panel.append(block);});panels.push(panel);f.append(panel);});
