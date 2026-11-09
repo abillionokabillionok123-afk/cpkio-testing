@@ -76,8 +76,8 @@ class TestingSite(unittest.TestCase):
     def test_revised_questionnaire_fields_and_legacy_reuse(self):
         keys={k for k,_,_ in app.QUESTIONNAIRE_FIELDS}
         self.assertTrue({'registration','passport','phone','pc','strengths','shortcomings','vacancy','weaknesses'}.isdisjoint(keys))
-        self.assertIn('habits',keys)
-        self.assertEqual(len([k for k in keys if k.startswith('parent_')]),6)
+        self.assertNotIn('habits',keys)
+        self.assertFalse(any(k.startswith('parent_') for k in keys))
         employee=self.login()
         a=self.request('/api/start',{},employee)[1]
         with app.db() as c:
