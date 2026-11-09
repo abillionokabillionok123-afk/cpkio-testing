@@ -289,3 +289,20 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 
 .qualification-instruction+.qualification-instruction{margin-top:18px;padding-top:14px;border-top:1px solid #dce5df}
 .qualification-instruction .qualification-file{display:block;text-align:center}
+
+.qualification-requirement-list{margin:8px 0 0;padding-left:16px;text-align:left;font-size:12px;line-height:1.6}
+.qualification-requirement-list li+li{margin-top:10px}
+.qualification-reference{font-size:11px;color:#60766f;white-space:nowrap}
+.qualification-status{font-size:12px;font-weight:700;line-height:1.5;margin:0 0 12px;color:#60766f}
+.qualification-status.confirmed{color:#0b6659}
+.qualification-status.pending{color:#8b5616}
+.qualification-role-fallback{font-size:12px;line-height:1.6;margin:0}
+.qualification-evidence,.qualification-unmatched{margin-top:18px;border-top:1px solid #dce5df;padding:14px 0}
+.qualification-evidence summary,.qualification-unmatched summary{font-size:13px;line-height:1.5;color:#0b6659}
+.qualification-source-name{font-size:13px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.qualification-evidence h4{font-size:12px;line-height:1.5;margin:16px 0 8px}
+.qualification-excerpt{font-size:12px;line-height:1.6;color:#53675e;white-space:pre-line;margin:8px 0}
+.qualification-review-note{font-size:12px;line-height:1.6;color:#76521c;margin:14px 0}
+.qualification-unmatched-item{border-top:1px solid #dce5df;padding-top:16px;margin-top:16px}
+.qualification-unmatched-item h3{font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.qualification-unmatched-item h4{font-size:13px;margin:14px 0 8px}
