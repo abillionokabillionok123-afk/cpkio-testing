@@ -78,8 +78,6 @@ function login(selectedPosition){
  layout.classList.add(selectedPosition?'welcome-identification':'welcome-selection');
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
-  const badges=el('div',undefined,'welcome-badges');
-  for(const [icon,text] of [['◷','10–30 минут на тест'],['◎','ФИО без пароля'],['✓','Вопросы по вашей должности']]){const badge=el('span');badge.append(el('b',icon),el('span',text));badges.append(badge);}intro.append(badges);
   const list=el('div',undefined,'position-list');
   for(const id of ['mechanic','electrician','operator','cashier','cleaner']){
    const name=positions[id];
