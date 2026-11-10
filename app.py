@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, quote
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
@@ -66,6 +66,10 @@ def bank_for(attraction, position):
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
+TRAINING_TOPICS = {"safe-operation", "emergencies", "accessibility"}
+TRAINING_ATTRACTIONS = {'attraction-017', 'drop-tower', 'attraction-003', 'attraction-030', 'attraction-011', 'attraction-004', 'attraction-029', 'attraction-022', 'attraction-007', 'attraction-013', 'attraction-009', 'attraction-019', 'attraction-028', 'attraction-001', 'attraction-025', 'attraction-026', 'attraction-027', 'attraction-021', 'attraction-012', 'attraction-002', 'attraction-010', 'attraction-014', 'attraction-033', 'attraction-032', 'attraction-020', 'attraction-005', 'attraction-024', 'attraction-031', 'attraction-018', 'attraction-023', 'attraction-006', 'attraction-016', 'attraction-015'}
+TRAINING_MAX_BYTES = 20 * 1024 * 1024
+TRAINING_EXTENSIONS = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt"}
 LIMITS = {}
 POSITIONS = {'operator':'Оператор-контролёр','mechanic':'Механик','electrician':'Электрик','cashier':'Кассир','cleaner':'Уборщик территории'}
 TEST_SECONDS = 600
@@ -138,6 +142,10 @@ def initialize():
           started INTEGER, finished INTEGER, version TEXT, questions TEXT, answers TEXT,
           reviews TEXT NOT NULL DEFAULT '{}');
         CREATE TABLE IF NOT EXISTS questionnaires(employee TEXT PRIMARY KEY, questionnaire TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS training_materials(id TEXT PRIMARY KEY, topic TEXT NOT NULL,
+          attraction TEXT NOT NULL, filename TEXT NOT NULL, title TEXT NOT NULL,
+          size INTEGER NOT NULL, created INTEGER NOT NULL, data BLOB NOT NULL);
+        CREATE INDEX IF NOT EXISTS training_materials_topic ON training_materials(topic,attraction);
         CREATE TABLE IF NOT EXISTS audit(at INTEGER, attempt TEXT, question INTEGER, score INTEGER, note TEXT);
         ''')
         columns={row['name'] for row in c.execute('PRAGMA table_info(attempts)')}
@@ -310,6 +318,22 @@ class Handler(BaseHTTPRequestHandler):
             extension=Path(document['filename']).suffix
             mime='application/msword' if extension=='.doc' else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             return self.send(raw,content_type=mime,download='job-instruction-'+key+extension)
+        if path=='/api/training-materials':
+            with db() as c:
+                rows=c.execute('SELECT id,topic,attraction,filename,title,size,created FROM training_materials ORDER BY created,id').fetchall()
+            return self.send([dict(r) for r in rows])
+        if path.startswith('/api/training-materials/'):
+            key=path.rsplit('/',1)[1]
+            with db() as c: document=c.execute('SELECT filename,data FROM training_materials WHERE id=?',(key,)).fetchone()
+            if not document:raise KeyError()
+            raw=bytes(document['data'])
+            self.send_response(200)
+            self.send_header('Content-Type','application/octet-stream')
+            self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Content-Disposition',"attachment; filename=training-material"+Path(document['filename']).suffix+"; filename*=UTF-8''"+quote(document['filename'],safe=''))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers();self.wfile.write(raw);return
         if path=='/api/qualification-requirements':
             return self.send(json.loads((ROOT / 'qualification-requirements.json').read_text()))
         if path=='/api/me':
@@ -367,7 +391,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Origin'):
                 if urlsplit(self.headers['Origin']).netloc!=self.headers.get('Host'): raise PermissionError('Запрос отклонён')
             n=int(self.headers.get('Content-Length','0'))
-            if n>30000: raise ValueError('Слишком большой запрос')
+            training_upload=urlsplit(self.path).path=='/api/admin/training-materials/upload'
+            if training_upload:self.require(admin=True,mutation=True)
+            if n<0 or n>(TRAINING_MAX_BYTES*4//3+10000 if training_upload else 30000):raise ValueError('Слишком большой запрос')
             payload=json.loads(self.rfile.read(n) or b'{}')
             if not isinstance(payload,dict): raise ValueError('Некорректный запрос')
             self.post(payload)
@@ -404,6 +430,28 @@ class Handler(BaseHTTPRequestHandler):
             secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
             return self.send({'role':role,'csrf':csrf,'employee':name,'position':position},cookie=f'session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}')
         s=self.require(mutation=True)
+        if path=='/api/admin/training-materials/upload':
+            self.require(admin=True,mutation=True)
+            topic=p.get('topic');attraction=p.get('attraction');filename=p.get('filename');title=p.get('title','');encoded=p.get('data')
+            if topic not in TRAINING_TOPICS or attraction not in TRAINING_ATTRACTIONS:raise ValueError('Выберите направление и аттракцион')
+            if not isinstance(filename,str) or not filename.strip() or len(filename)>200 or any(ord(ch)<32 for ch in filename) or '/' in filename or chr(92) in filename:raise ValueError('Некорректное имя файла')
+            if Path(filename).suffix.lower() not in TRAINING_EXTENSIONS:raise ValueError('Поддерживаются PDF, Word, PowerPoint, Excel, JPG, PNG и TXT')
+            if not isinstance(title,str) or len(title)>200:raise ValueError('Название материала — до 200 символов')
+            if not isinstance(encoded,str):raise ValueError('Выберите файл')
+            try:raw=base64.b64decode(encoded,validate=True)
+            except (ValueError,TypeError):raise ValueError('Не удалось прочитать файл')
+            if not raw or len(raw)>TRAINING_MAX_BYTES:raise ValueError('Размер файла: от 1 байта до 20 МБ')
+            key=secrets.token_hex(16)
+            with db() as c:c.execute('INSERT INTO training_materials VALUES(?,?,?,?,?,?,?,?)',(key,topic,attraction,filename.strip(),title.strip() or filename.strip(),len(raw),int(time.time()),raw))
+            return self.send({'id':key})
+        if path=='/api/admin/training-materials/delete':
+            self.require(admin=True,mutation=True)
+            key=p.get('id')
+            if not isinstance(key,str) or p.get('confirmation')!=key:raise ValueError('Подтвердите удаление файла')
+            with db() as c:
+                deleted=c.execute('DELETE FROM training_materials WHERE id=?',(key,)).rowcount
+            if not deleted:raise ValueError('Файл уже удалён')
+            return self.send({'ok':True})
         if path=='/api/logout':
             with db() as c: c.execute('DELETE FROM sessions WHERE token=?',(s['token'],))
             return self.send({'ok':True},cookie='session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
@@ -492,4 +540,5 @@ if __name__=='__main__':
         raise SystemExit('Задайте ADMIN_PASSWORD в окружении сервиса')
     initialize()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
 
