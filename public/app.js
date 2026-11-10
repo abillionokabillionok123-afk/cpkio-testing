@@ -209,7 +209,7 @@ function confirmDeleteAttempt(a){
  controls.append(cancel,confirm);d.append(controls);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();cancel.focus();
 }
 async function dashboard(){
- const [rows,analytics]=await Promise.all([api('/api/admin/attempts'),api('/api/admin/analytics')]);title('Результаты команды','Все аттракционы · Время указано по Москве');const header=el('div',undefined,'admin-head');header.append(el('p',`${rows.length} последних попыток · свободные ответы проверяются вручную`,'muted'));const link=el('a','Скачать все результаты · CSV','button');link.href='/api/admin/export';link.download='cpkio-results.csv';header.append(link);app.append(header);renderAnalytics(analytics);
+ const [rows,analytics]=await Promise.all([api('/api/admin/attempts'),api('/api/admin/analytics')]);title('Результаты команды','Все аттракционы · Время указано по Москве');const header=el('div',undefined,'admin-head');header.append(el('p',`${rows.length} последних попыток · свободные ответы проверяются вручную`,'muted'));const link=el('a','Скачать все результаты · CSV','button');link.href='/api/admin/export';link.download='cpkio-results.csv';header.append(link);const trainingLink=el('a','Управление учебными материалами','button quiet');trainingLink.href='/#training';header.append(trainingLink);app.append(header);renderAnalytics(analytics);
  if(!rows.length){app.append(el('div','Попыток пока нет. Передайте сотрудникам адрес сайта.','card empty'));return;}
  const scroll=el('div',undefined,'card scroll'),table=el('table'),head=el('tr');for(const t of ['Сотрудник','Должность','Аттракцион','Начало','Время','Статус','Результат','Проверка'])head.append(el('th',t));table.append(head);
  for(const a of rows){const tr=el('tr');for(const t of [a.employee,a.position_name,a.attraction_name,formatDate(a.started),duration(a.duration),!a.finished?'В процессе':a.timed_out?(a.pending?'Время истекло · на проверке':'Время истекло'):a.pending?'Ожидает проверки':'Проверено',a.finished?`${a.correct}/${a.evaluated}`:'—'])tr.append(el('td',t));const cell=el('td');if(a.finished)cell.append(button(a.pending?`Проверить (${a.pending})`:'Открыть',()=>review(a.id),'quiet'),button('Удалить',()=>confirmDeleteAttempt(a),'quiet danger-text'));tr.append(cell);table.append(tr);}scroll.append(table);app.append(scroll);
@@ -300,11 +300,45 @@ async function qualificationModule(){
  attractions.append(label,select,example,unmatched);layout.append(content,attractions);
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
-function trainingTopicModule(id){
+async function trainingTopicModule(id,openAttraction=null){
  const topic=trainingTopics.find(([key])=>key===id);if(!topic)return trainingModule();
+ const materials=await api('/api/training-materials');
  title(topic[1],'Обучение сотрудников');
- const content=el('section',undefined,'card training-empty');content.append(mainModuleIcon('training'),el('h2','Материалы готовятся'),el('p','Учебные материалы по этому направлению будут добавлены в раздел.','muted'));
- app.append(button('← К направлениям обучения',()=>{location.hash='training';},'quiet'),content);
+ app.append(button('← К направлениям обучения',()=>{location.hash='training';},'quiet'));
+ const content=el('section',undefined,'card');content.append(el('h2','Учебные материалы'),el('p','Выберите аттракцион и раскройте раздел с материалами.','muted'));
+ const management=el('section',undefined,'training-management');
+ if(auth.role!=='admin'){
+  const login=el('form');login.hidden=true;const password=input(login,'Пароль руководителя','password','training-admin-password');password.autocomplete='current-password';
+  const submit=el('button','Войти для загрузки','button');submit.type='submit';login.append(submit);
+  login.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'admin',password:password.value});await trainingTopicModule(id);},submit);};
+  management.append(button('Управление материалами',()=>{login.hidden=!login.hidden;},'quiet'),login);
+ }else management.append(el('p','Режим руководителя: можно добавлять и удалять материалы.','fine'));
+ content.append(management);
+ const label=el('label','Поиск аттракциона');label.htmlFor='training-attraction-search';const search=el('input');search.id=label.htmlFor;search.type='search';search.placeholder='Название аттракциона';
+ const count=el('p',undefined,'fine'),list=el('div',undefined,'training-materials-list');content.append(label,search,count,list);
+ const cards=[];
+ for(const attraction of attractionDirectory){
+  const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id);
+  section.open=attraction.id===openAttraction;section.append(el('summary',attraction.label+' · '+files.length+' '+(files.length===1?'файл':'файлов')));
+  const body=el('div');body.append(el('h3',attraction.name));
+  if(!files.length)body.append(el('p','Материалы пока не загружены.','muted'));
+  for(const file of files){const row=el('div',undefined,'training-material-file'),link=el('a','Скачать','button quiet');link.href='/api/training-materials/'+file.id;link.download=file.filename;
+   row.append(el('h4',file.title),el('p',file.filename+' · '+(file.size/1024/1024<1?Math.ceil(file.size/1024)+' КБ':(file.size/1024/1024).toFixed(1)+' МБ'),'fine'),link);
+   if(auth.role==='admin'){const confirm=el('div');confirm.hidden=true;confirm.append(el('p','Удалить файл «'+file.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:file.id,confirmation:file.id});await trainingTopicModule(id,attraction.id);},'quiet danger-text'),button('Отмена',()=>{confirm.hidden=true;},'quiet'));row.append(button('Удалить',()=>{confirm.hidden=false;},'quiet danger-text'),confirm);}
+   body.append(row);
+  }
+  if(auth.role==='admin'){
+   const form=el('form');form.append(el('h4','Загрузить учебный материал'));const name=input(form,'Название материала (необязательно)','text','material-title-'+attraction.id);name.required=false;name.maxLength=200;
+   const fileLabel=el('label','Файл'),fileInput=el('input');fileInput.type='file';fileInput.id='material-file-'+attraction.id;fileInput.required=true;fileInput.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';fileLabel.htmlFor=fileInput.id;
+   const submit=el('button','Загрузить файл','button');submit.type='submit';const status=el('p',undefined,'fine');status.setAttribute('role','status');
+   form.append(fileLabel,fileInput,el('p','PDF, Word, PowerPoint, Excel, JPG, PNG, TXT · до 20 МБ на файл','fine'),submit,status);
+   form.onsubmit=e=>{e.preventDefault();action(async()=>{const file=fileInput.files[0];if(!file)throw Error('Выберите файл');if(file.size>20*1024*1024||!file.size)throw Error('Размер файла: от 1 байта до 20 МБ');status.textContent='Загрузка…';try{const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(file);});await api('/api/admin/training-materials/upload',{topic:id,attraction:attraction.id,filename:file.name,title:name.value,data:encoded});await trainingTopicModule(id,attraction.id);}catch(error){status.textContent='Файл не загружен. '+error.message;throw error;}},submit);};
+   body.append(form);
+  }
+  section.append(body);list.append(section);cards.push([attraction,section]);
+ }
+ function filter(){let visible=0;for(const [attraction,section]of cards){section.hidden=!attraction.label.toLocaleLowerCase('ru').includes(search.value.trim().toLocaleLowerCase('ru'));if(!section.hidden)visible++;}count.textContent=visible?'Аттракционов: '+visible+' из '+attractionDirectory.length:'По вашему запросу аттракционы не найдены.';}
+ search.value='';search.oninput=filter;filter();app.append(content);
 }
 async function routeMainModule(){
  if(location.pathname==='/admin')return;
@@ -328,3 +362,4 @@ action(async()=>{
  }
  await routeMainModule();
 });
+
