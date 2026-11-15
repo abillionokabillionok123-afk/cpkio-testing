@@ -5,6 +5,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, quote
+from messaging import MessagingMixin, initialize_messaging, start_mail_worker
 from accounts import AccountMixin, initialize_accounts
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
@@ -67,7 +68,7 @@ def bank_for(attraction, position):
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
-TRAINING_TOPICS = {"safe-operation", "emergencies", "accessibility"}
+TRAINING_TOPICS = {"safe-operation", "emergencies", "accessibility", "documentation", "organizational"}
 TRAINING_ATTRACTIONS = {'attraction-017', 'drop-tower', 'attraction-003', 'attraction-030', 'attraction-011', 'attraction-004', 'attraction-029', 'attraction-022', 'attraction-007', 'attraction-013', 'attraction-009', 'attraction-019', 'attraction-028', 'attraction-001', 'attraction-025', 'attraction-026', 'attraction-027', 'attraction-021', 'attraction-012', 'attraction-002', 'attraction-010', 'attraction-014', 'attraction-033', 'attraction-032', 'attraction-020', 'attraction-005', 'attraction-024', 'attraction-031', 'attraction-018', 'attraction-023', 'attraction-006', 'attraction-016', 'attraction-015'}
 TRAINING_MAX_BYTES = 20 * 1024 * 1024
 TRAINING_EXTENSIONS = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt"}
@@ -138,6 +139,7 @@ def initialize():
                 if name not in known:c.execute('ALTER TABLE '+table+' ADD COLUMN '+name+' '+definition)
         if 'audience' not in {r['name'] for r in c.execute('PRAGMA table_info(training_materials)')}:c.execute("ALTER TABLE training_materials ADD COLUMN audience TEXT NOT NULL DEFAULT 'general'")
         initialize_accounts(c)
+        initialize_messaging(c)
 
 def expire(c):
     c.execute('UPDATE attempts SET finished=deadline,timed_out=1 WHERE finished IS NULL AND deadline IS NOT NULL AND deadline<=?',(int(time.time()),))
@@ -238,10 +240,40 @@ def analytics(rows):
     return dict(pass_percent=PASS_PERCENT, overall=aggregate(rows),
         services=[dict(id=p, name=name, **aggregate([a for a in rows if a['position']==p])) for p,name in SERVICES.items()])
 
-class Handler(AccountMixin, BaseHTTPRequestHandler):
+class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
     def account_db(self):return db()
     def account_attempt(self,a):
         return dict(id=a['id'],employee=a['employee'],attraction_name=MODULES.get(a['attraction'],{}).get('name',a['attraction']),started=a['started'],finished=a['finished'],**timing(a),**(summary(a) if a['finished'] else {}))
+    def attestation_register(self):
+        from datetime import datetime,timezone,timedelta
+        with db() as c:attempts=c.execute('SELECT * FROM attempts WHERE finished IS NOT NULL ORDER BY finished,started,id').fetchall()
+        rows=[];counts={}
+        for i,a in enumerate(attempts,1):
+            row=self.account_attempt(a);row['ordinal']=i;row['date']=datetime.fromtimestamp(a['finished'],timezone(timedelta(hours=4))).date().isoformat()
+            row['grade']='Ожидает проверки ('+str(row['pending'])+')' if row['pending'] else 'Оценка отсутствует' if row['percent'] is None else str(row['correct'])+'/'+str(row['total'])+' · '+str(row['percent'])+'%'
+            rows.append(row);counts[row['date']]=counts.get(row['date'],0)+1
+        total=0;daily=[]
+        for day,count in sorted(counts.items()):total+=count;daily.append(dict(date=day,count=count,total=total))
+        return dict(rows=rows,daily=daily,total=len(rows))
+    def learning_leaderboard(self):
+        from questionnaire import DEPARTMENTS
+        with db() as c:
+            users=c.execute('SELECT id,name,profile FROM account_users WHERE active=1').fetchall();studies=c.execute('SELECT user_id,topic,attraction,material_id FROM documentation_studies WHERE withdrawn_at IS NULL').fetchall();attempts=c.execute('SELECT * FROM attempts WHERE finished IS NOT NULL AND user_id IS NOT NULL').fetchall()
+        data={}
+        for u in users:
+            dept=json.loads(u['profile']).get('dept','')
+            if dept in DEPARTMENTS:data[u['id']]=dict(id=u['id'],employee=u['name'],department=dept,modules=set(),documents=set(),tests=0,pending=0,scores=[])
+        for r in studies:
+            if r['user_id'] in data:
+                row=data[r['user_id']];row['documents'].add(r['material_id'])
+                if r['topic']!='documentation':row['modules'].add((r['topic'],r['attraction']))
+        for a in attempts:
+            if a['user_id'] not in data:continue
+            score=summary(a);row=data[a['user_id']]
+            if score['pending']:row['pending']+=1
+            elif score['percent'] is not None:row['tests']+=1;row['scores'].append(score['percent'])
+        rows=[dict(id=u['id'],employee=u['employee'],department=u['department'],studiedModules=len(u['modules']),studiedDocuments=len(u['documents']),completedTests=u['tests'],pendingTests=u['pending'],averageScore=round(sum(u['scores'])/len(u['scores']),1) if u['scores'] else None) for u in data.values() if u['modules'] or u['documents'] or u['tests'] or u['pending']]
+        return dict(rows=rows,departments=DEPARTMENTS)
     server_version = 'CPKIO'
     def log_message(self, *_):
         pass # Не записывать ответы, имена и токены в HTTP-логи.
@@ -279,6 +311,18 @@ class Handler(AccountMixin, BaseHTTPRequestHandler):
         if path.startswith('/api/'):
             with db() as c:expire(c)
         if self.account_get(path):return
+        if self.messaging_get(path):return
+        if path=='/api/learning-leaderboard':
+            self.require();return self.send(self.learning_leaderboard())
+        if path in ('/api/admin/attestation-register','/api/admin/attestation-register.csv'):
+            self.require(admin=True);report=self.attestation_register()
+            if not path.endswith('.csv'):return self.send(report)
+            from datetime import datetime,timezone,timedelta
+            out=io.StringIO();writer=csv.writer(out,delimiter=';');writer.writerow(['Нарастающий итог','Сотрудник','Дата и время сдачи (Волгоград)','Модуль','Должность','Оценка','Время прохождения, сек.'])
+            def cell(v):
+                text=str(v or '');return "'"+text if text.lstrip().startswith(('=','+','-','@')) else text
+            for r in report['rows']:writer.writerow([r['ordinal'],cell(r['employee']),datetime.fromtimestamp(r['finished'],timezone(timedelta(hours=4))).strftime('%d.%m.%Y %H:%M:%S'),cell(r['attraction_name']),cell(r['position_name']),r['grade'],r['duration']])
+            return self.send(('\ufeff'+out.getvalue()).encode(),content_type='text/csv; charset=utf-8',download='attestation-register.csv')
         if path=='/health':
             with db() as c: c.execute('SELECT 1').fetchone()
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
@@ -375,7 +419,7 @@ class Handler(AccountMixin, BaseHTTPRequestHandler):
             if self.headers.get('Origin'):
                 if urlsplit(self.headers['Origin']).netloc!=self.headers.get('Host'): raise PermissionError('Запрос отклонён')
             n=int(self.headers.get('Content-Length','0'))
-            training_upload=urlsplit(self.path).path=='/api/admin/training-materials/upload'
+            training_upload=urlsplit(self.path).path in ('/api/admin/training-materials/upload','/api/admin/training-materials/replace')
             if training_upload:self.require(admin=True,mutation=True)
             if n<0 or n>(TRAINING_MAX_BYTES*4//3+10000 if training_upload else 30000):raise ValueError('Слишком большой запрос')
             payload=json.loads(self.rfile.read(n) or b'{}')
@@ -390,11 +434,17 @@ class Handler(AccountMixin, BaseHTTPRequestHandler):
         if path.startswith('/api/'):
             with db() as c:expire(c)
         if self.account_post(path,p):return
+        if self.messaging_post(path,p):return
         s=self.require(mutation=True)
-        if path=='/api/admin/training-materials/upload':
+        if path in ('/api/admin/training-materials/upload','/api/admin/training-materials/replace'):
             self.require(admin=True,mutation=True)
+            replacing=path.endswith('/replace');old=None
+            if replacing:
+                with db() as c:old=c.execute('SELECT * FROM training_materials WHERE id=?',(p.get('id'),)).fetchone()
+                if not old:raise ValueError('Документ уже изменён или удалён')
+                p={**p,'topic':old['topic'],'attraction':old['attraction'],'audience':old['audience']}
             topic=p.get('topic');attraction=p.get('attraction');filename=p.get('filename');title=p.get('title','');encoded=p.get('data')
-            if topic not in TRAINING_TOPICS or attraction not in TRAINING_ATTRACTIONS:raise ValueError('Выберите направление и аттракцион')
+            if topic not in TRAINING_TOPICS or not (attraction in TRAINING_ATTRACTIONS if topic!='organizational' else attraction=='organization'):raise ValueError('Выберите направление и аттракцион')
             if not isinstance(filename,str) or not filename.strip() or len(filename)>200 or any(ord(ch)<32 for ch in filename) or '/' in filename or chr(92) in filename:raise ValueError('Некорректное имя файла')
             if Path(filename).suffix.lower() not in TRAINING_EXTENSIONS:raise ValueError('Поддерживаются PDF, Word, PowerPoint, Excel, JPG, PNG и TXT')
             if not isinstance(title,str) or len(title)>200:raise ValueError('Название материала — до 200 символов')
@@ -405,7 +455,10 @@ class Handler(AccountMixin, BaseHTTPRequestHandler):
             audience=p.get('audience','general')
             if audience not in ('general','technical','operators','cashiers'):raise ValueError('Выберите подраздел обучения')
             key=secrets.token_hex(16)
-            with db() as c:c.execute('INSERT INTO training_materials(id,topic,attraction,filename,title,size,created,data,audience) VALUES(?,?,?,?,?,?,?,?,?)',(key,topic,attraction,filename.strip(),title.strip() or filename.strip(),len(raw),int(time.time()),raw,audience))
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                if replacing and not c.execute('DELETE FROM training_materials WHERE id=?',(old['id'],)).rowcount:raise ValueError('Документ уже изменён или удалён')
+                c.execute('INSERT INTO training_materials(id,topic,attraction,filename,title,size,created,data,audience) VALUES(?,?,?,?,?,?,?,?,?)',(key,topic,attraction,filename.strip(),title.strip() or filename.strip(),len(raw),int(time.time()),raw,audience))
             return self.send({'id':key})
         if path=='/api/admin/training-materials/delete':
             self.require(admin=True,mutation=True)
@@ -430,24 +483,29 @@ class Handler(AccountMixin, BaseHTTPRequestHandler):
                 c.execute('INSERT OR IGNORE INTO account_questionnaires(user_id,questionnaire) VALUES(?,?)',(s['user_id'],json.dumps(value,ensure_ascii=False)))
             return self.send({'ok':True})
         if path=='/api/start':
-            if not s.get('user_id'): raise PermissionError('Войдите как сотрудник')
-            name=s['employee']
-            if not name:raise PermissionError('Введите ФИО заново')
-            attraction=p.get('attraction','seventh-heaven')
-            if not isinstance(attraction,str) or attraction not in MODULES or attraction=='cleaner-basics':raise ValueError('Выберите аттракцион из списка')
-            module=MODULES[attraction]
-            bank=bank_for(attraction,s['position'])
-            questions={q['id']:q for q in bank['questions']}
-            qs=[questions[i] for i in ticket(attraction,s['position'])]
-            aid=secrets.token_urlsafe(16)
+            if not s.get('user_id'):raise PermissionError('Войдите как сотрудник')
             with db() as c:
-                c.execute('BEGIN IMMEDIATE')
-                expire(c)
+                c.execute('BEGIN IMMEDIATE');expire(c)
                 existing=c.execute('SELECT * FROM attempts WHERE user_id=? AND finished IS NULL',(s['user_id'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
-                questionnaire=recent_questionnaire(c,name,user_id=s['user_id'])
+                questionnaire=recent_questionnaire(c,s['employee'],user_id=s['user_id'])
                 if questionnaire is None:raise ValueError('Заполните анкету при регистрации в личном кабинете')
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],name.strip(),int(time.time()),bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],int(time.time())+(1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
+                technical=s['position'] in ('mechanic','electrician');cycle=None
+                if technical:
+                    available=[key for key in MODULES if s['position'] in available_positions(key) and key!='cleaner-basics']
+                    last=c.execute('SELECT * FROM technical_assignments WHERE user_id=? AND position=? ORDER BY id DESC LIMIT 1',(s['user_id'],s['position'])).fetchone();cycle=last['cycle'] if last else 1
+                    used={r['attraction'] for r in c.execute('SELECT attraction FROM technical_assignments WHERE user_id=? AND position=? AND cycle=?',(s['user_id'],s['position'],cycle))}
+                    candidates=[key for key in available if key not in used]
+                    if not candidates:
+                        cycle+=1;candidates=[key for key in available if len(available)==1 or key!=last['attraction']]
+                    if not candidates:raise ValueError('Тесты для этой должности пока недоступны')
+                    attraction=secrets.choice(candidates)
+                else:
+                    attraction=p.get('attraction','seventh-heaven')
+                    if not isinstance(attraction,str) or attraction not in MODULES or attraction=='cleaner-basics':raise ValueError('Выберите аттракцион из списка')
+                bank=bank_for(attraction,s['position']);questions={q['id']:q for q in bank['questions']};qs=[questions[i] for i in ticket(attraction,s['position'])];aid=secrets.token_urlsafe(16);now=int(time.time())
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+(1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
+                if technical:c.execute('INSERT INTO technical_assignments(user_id,position,cycle,attraction,attempt_id) VALUES(?,?,?,?,?)',(s['user_id'],s['position'],cycle,attraction,aid))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
             return self.send(self.attempt_view(a))
         if path=='/api/answer':
@@ -503,6 +561,7 @@ if __name__=='__main__':
     if not os.environ.get('ADMIN_PASSWORD'):
         raise SystemExit('Задайте ADMIN_PASSWORD в окружении сервиса')
     initialize()
+    start_mail_worker(db)
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
 
 

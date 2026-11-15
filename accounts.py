@@ -32,7 +32,13 @@ def initialize_accounts(c):
  CREATE TABLE IF NOT EXISTS account_events(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,actor_id INTEGER,at INTEGER NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '');
  CREATE INDEX IF NOT EXISTS account_events_user ON account_events(user_id,id);
  CREATE TABLE IF NOT EXISTS account_questionnaires(user_id INTEGER PRIMARY KEY,questionnaire TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS documentation_studies(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,material_id TEXT NOT NULL,attraction TEXT NOT NULL,filename TEXT NOT NULL,title TEXT NOT NULL,content_hash TEXT NOT NULL,employee TEXT NOT NULL,department TEXT NOT NULL,studied_at INTEGER NOT NULL,withdrawn_at INTEGER,topic TEXT NOT NULL DEFAULT 'documentation',audience TEXT NOT NULL DEFAULT 'general',UNIQUE(user_id,material_id,content_hash));
+ CREATE INDEX IF NOT EXISTS documentation_studies_user ON documentation_studies(user_id,studied_at);
+ CREATE TABLE IF NOT EXISTS technical_assignments(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,position TEXT NOT NULL,cycle INTEGER NOT NULL,attraction TEXT NOT NULL,attempt_id TEXT NOT NULL UNIQUE,UNIQUE(user_id,position,cycle,attraction));
+ CREATE INDEX IF NOT EXISTS technical_assignments_user ON technical_assignments(user_id,position,cycle);
  CREATE TABLE IF NOT EXISTS account_limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,until INTEGER NOT NULL);''')
+ for field,definition in [('topic',"TEXT NOT NULL DEFAULT 'documentation'"),('audience',"TEXT NOT NULL DEFAULT 'general'")]:
+  if field not in {r['name'] for r in c.execute('PRAGMA table_info(documentation_studies)')}:c.execute('ALTER TABLE documentation_studies ADD COLUMN '+field+' '+definition)
  for table in ('sessions','attempts'):
   if 'user_id' not in {r['name'] for r in c.execute('PRAGMA table_info('+table+')')}:c.execute('ALTER TABLE '+table+' ADD COLUMN user_id INTEGER')
  c.execute('CREATE INDEX IF NOT EXISTS account_attempts_user ON attempts(user_id,started)')
@@ -53,13 +59,19 @@ class AccountMixin:
   return dict(role=s['role'],csrf=s['csrf'],employee=s['employee'],position=s['position'],user=dict(id=s['user_id'],username=s['username'],name=s['employee'],role=s['role'],active=True,profile=json.loads(s['profile']),questionnaireComplete=complete))
  def account_get(self,path):
   if path=='/api/account-config':self.send(dict(departments=DEPARTMENTS,education=EDUCATION,passwordMinLength=12,fields=[dict(key=k,label=l,type=t,required=k!='additional_education') for k,l,t in QUESTIONNAIRE_FIELDS],consent=dict(version=CONSENT_VERSION,text=template_text())));return True
+  if path in ('/api/account/documentation-studies','/api/admin/documentation-studies'):
+   session=self.require(admin=path.startswith('/api/admin/'))
+   with self.account_db() as c:
+    sql='SELECT s.*,CASE WHEN m.id IS NULL THEN 1 ELSE 0 END AS deleted FROM documentation_studies s LEFT JOIN training_materials m ON m.id=s.material_id WHERE s.withdrawn_at IS NULL'
+    rows=c.execute(sql+('' if path.startswith('/api/admin/') else ' AND s.user_id=?')+' ORDER BY s.studied_at,s.id',() if path.startswith('/api/admin/') else (session['user_id'],)).fetchall()
+   self.send([dict(**dict(r),ordinal=i) for i,r in enumerate(rows,1)]);return True
   if path=='/api/account/questionnaire':
    session=self.require()
    with self.account_db() as c:r=c.execute('SELECT questionnaire FROM account_questionnaires WHERE user_id=?',(session['user_id'],)).fetchone()
    self.send(json.loads(r['questionnaire']) if r else None);return True
   if path=='/api/account/results':
    s=self.require()
-   with self.account_db() as c:rows=c.execute('SELECT * FROM attempts WHERE user_id=? ORDER BY started DESC LIMIT 1000',(s['user_id'],)).fetchall()
+   with self.account_db() as c:rows=c.execute('SELECT * FROM attempts WHERE user_id=? ORDER BY started DESC',(s['user_id'],)).fetchall()
    self.send([self.account_attempt(r) for r in rows]);return True
   if path=='/api/account/events':
    s=self.require()
@@ -75,7 +87,7 @@ class AccountMixin:
    with self.account_db() as c:
     target=c.execute('SELECT * FROM account_users WHERE id=?',(uid,)).fetchone()
     if not target:raise KeyError()
-    events=c.execute('SELECT e.at,e.action,e.detail,a.name AS actor FROM account_events e LEFT JOIN account_users a ON a.id=e.actor_id WHERE e.user_id=? ORDER BY e.id DESC LIMIT 1000',(uid,)).fetchall();rows=c.execute('SELECT * FROM attempts WHERE user_id=? ORDER BY started DESC LIMIT 1000',(uid,)).fetchall()
+    events=c.execute('SELECT e.at,e.action,e.detail,a.name AS actor FROM account_events e LEFT JOIN account_users a ON a.id=e.actor_id WHERE e.user_id=? ORDER BY e.id DESC LIMIT 1000',(uid,)).fetchall();rows=c.execute('SELECT * FROM attempts WHERE user_id=? ORDER BY started DESC',(uid,)).fetchall()
    self.send(dict(user=public_user(target),events=[dict(r) for r in events],attempts=[self.account_attempt(r) for r in rows]));return True
   return False
  def account_post(self,path,p):
@@ -86,7 +98,7 @@ class AccountMixin:
     if limit and limit['count']>=30:self.send({'error':'Слишком много регистраций. Повторите через минуту'},429);return True
     c.execute('INSERT INTO account_limits VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+1',(ip,1,now+60))
     if c.execute('SELECT 1 FROM account_users WHERE username=?',(username,)).fetchone():self.send({'error':'Пользователь с таким ФИО уже зарегистрирован. Обратитесь к руководителю'},409);return True
-    profile.update(createdAt=now,passwordChangedAt=now,loginCount=0,adminRequested=director_request(profile));cur=c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',(username,name,'employee',password_hash(p['password']),json.dumps(profile,ensure_ascii=False)));uid=cur.lastrowid;c.execute('INSERT INTO account_questionnaires VALUES(?,?)',(uid,json.dumps(questionnaire,ensure_ascii=False)));event(c,uid,'registered')
+    profile.update(createdAt=now,passwordChangedAt=now,loginCount=0,adminRequested=director_request(profile));cur=c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',(username,name,'admin' if profile['dept']=='Служба корпоративного развития' else 'employee',password_hash(p['password']),json.dumps(profile,ensure_ascii=False)));uid=cur.lastrowid;c.execute('INSERT INTO account_questionnaires VALUES(?,?)',(uid,json.dumps(questionnaire,ensure_ascii=False)));event(c,uid,'registered',detail='Автоматически предоставлены права администратора: Служба корпоративного развития' if profile['dept']=='Служба корпоративного развития' else 'Самостоятельная регистрация')
    self.send(dict(username=username,adminRequested=profile['adminRequested']),201);return True
   if path=='/api/login':
    username=p.get('username');password=p.get('password')
@@ -104,6 +116,27 @@ class AccountMixin:
    if not success:raise PermissionError('Неверный логин или пароль')
    secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
    s=dict(token=token,role=u['role'],csrf=csrf,employee=u['name'],position='operator',user_id=u['id'],username=u['username'],profile=json.dumps(profile));self.send(self.account_view(s),cookie=f'session={raw}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}');return True
+  if path in ('/api/account/documentation-study','/api/account/materials-study'):
+   session=self.require(mutation=True);attraction=p.get('attraction');studied=p.get('studied')
+   if not isinstance(attraction,str) or type(studied) is not bool:raise ValueError('Выберите аттракцион и отметку изучения')
+   topic='documentation' if path.endswith('/documentation-study') else p.get('topic');audience='general' if topic=='documentation' else p.get('audience')
+   if topic not in ('documentation','safe-operation','emergencies','accessibility') or audience not in ('general','technical','operators','cashiers'):raise ValueError('Выберите учебный модуль')
+   now=int(time.time())
+   with self.account_db() as c:
+    c.execute('BEGIN IMMEDIATE')
+    fresh=c.execute('SELECT u.* FROM account_users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>? AND u.active=1',(session['token'],now)).fetchone()
+    if not fresh:raise PermissionError('Войдите заново')
+    documents=c.execute("SELECT * FROM training_materials WHERE topic=? AND attraction=? AND (audience=? OR audience='general')",(topic,attraction,audience)).fetchall()
+    if not documents:raise ValueError('Документация по этому аттракциону пока не загружена')
+    expected=p.get('documentIds')
+    if not isinstance(expected,list) or any(not isinstance(v,str) for v in expected) or set(expected)!={doc['id'] for doc in documents}:raise ValueError('Список документов изменился. Обновите раздел и изучите актуальные материалы')
+    profile=json.loads(fresh['profile'])
+    for doc in documents:
+     digest=hashlib.sha256(bytes(doc['data'])).hexdigest()
+     if studied:c.execute('INSERT INTO documentation_studies(user_id,material_id,attraction,filename,title,content_hash,employee,department,studied_at,topic,audience) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,material_id,content_hash) DO UPDATE SET withdrawn_at=NULL,studied_at=excluded.studied_at',(fresh['id'],doc['id'],attraction,doc['filename'],doc['title'],digest,fresh['name'],profile.get('dept',''),now,topic,audience))
+     else:c.execute('UPDATE documentation_studies SET withdrawn_at=? WHERE user_id=? AND material_id=?',(now,fresh['id'],doc['id']))
+    event(c,fresh['id'],'documentation_studied' if studied else 'documentation_unchecked',fresh['id'],attraction+' · документов: '+str(len(documents)))
+   self.send({'ok':True,'documents':len(documents)});return True
   if path not in ('/api/account/profile','/api/account/password','/api/account/test-position','/api/account/users/create','/api/account/users/update'):return False
   s=self.require(mutation=True);now=int(time.time())
   with self.account_db() as c:

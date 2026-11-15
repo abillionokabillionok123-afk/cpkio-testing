@@ -1,4 +1,6 @@
 import http.client, json, os, tempfile, threading, unittest
+from contextlib import nullcontext
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 import app
 
@@ -17,7 +19,7 @@ class TestingSite(unittest.TestCase):
     def setUp(self):
         app.LIMITS.clear()
         with app.db() as c:
-            for table in ('account_questionnaires','account_events','account_limits','sessions','attempts','questionnaires','audit','training_materials'):c.execute('DELETE FROM '+table)
+            for table in ('account_questionnaires','account_events','account_limits','sessions','attempts','questionnaires','audit','training_materials','documentation_studies','technical_assignments','notification_preferences','notifications'):c.execute('DELETE FROM '+table)
             c.execute("DELETE FROM account_users WHERE username!='admin'")
 
     def request(self,path,data=None,session=None,csrf=True,extra=None,survey=True):
@@ -29,8 +31,13 @@ class TestingSite(unittest.TestCase):
             headers['Cookie']=session['cookie']
             if csrf:headers['X-CSRF-Token']=session['csrf']
         headers.update(extra or {})
-        c.request('GET' if data is None else 'POST',path,None if data is None else json.dumps(data),headers)
-        r=c.getresponse();cookie=r.getheader('Set-Cookie');raw=r.read();status=r.status;c.close()
+        forced=None
+        if path=='/api/start' and isinstance(data,dict) and data.get('attraction') in app.TECHNICAL_BY_ATTRACTION:
+            # Bank tests pin the server RNG; clients cannot select technical modules.
+            forced=data['attraction']
+        with patch('app.secrets.choice',return_value=forced) if forced else nullcontext():
+            c.request('GET' if data is None else 'POST',path,None if data is None else json.dumps(data),headers)
+            r=c.getresponse();cookie=r.getheader('Set-Cookie');raw=r.read();status=r.status;c.close()
         return status,json.loads(raw),cookie
 
     def employee_login(self,employee='Иванов Иван Иванович',position='operator'):
@@ -257,7 +264,6 @@ class TestingSite(unittest.TestCase):
                 self.assertTrue(all(i.startswith(prefix) for i in ids))
             status,data,cookie=self.employee_login('Технический тест',position)
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-            self.assertEqual(self.request('/api/start',dict(attraction='unknown-attraction',position='operator'),session)[0],400)
             status,current,_=self.request('/api/start',dict(attraction='seventh-heaven'),session)
             self.assertEqual(status,200);self.assertEqual(current['version'],bank['version'])
             self.assertTrue(599<=current['remaining']<=600)
