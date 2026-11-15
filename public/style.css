@@ -306,3 +306,12 @@ body:has(.qualification-layout) main>h1{max-width:1150px;font-size:clamp(28px,3v
 .qualification-unmatched-item{border-top:1px solid #dce5df;padding-top:16px;margin-top:16px}
 .qualification-unmatched-item h3{font-size:16px;line-height:1.5;overflow-wrap:anywhere}
 .qualification-unmatched-item h4{font-size:13px;margin:14px 0 8px}
+
+/* Continue the application background through its top navigation. */
+body>header{background:transparent!important;border-bottom-color:rgba(96,118,111,.2)}
+.manager-icon-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;padding:8px;border:1px solid currentColor;border-radius:12px;color:#0b6659;transition:background .15s}
+.manager-icon-button:hover{background:rgba(11,102,89,.1)}
+.manager-icon-button svg{display:block;flex-shrink:0}
+body.module-hub-background>header .corporate-label,body.module-hub-background>header .manager-icon-button{color:#f2fff8}
+body.module-hub-background>header{border-bottom-color:rgba(255,255,255,.18)}
+body.module-hub-background>header .manager-icon-button:hover{background:rgba(255,255,255,.12)}
