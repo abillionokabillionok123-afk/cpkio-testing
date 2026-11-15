@@ -57,7 +57,7 @@ def build_document(employee, values):
         if born.year<1900 or born>datetime.now(timezone(timedelta(hours=3))).date():
             raise ValueError('Укажите корректную дату рождения')
         birth = born.strftime('%d.%m.%Y')
-    if not isinstance(employee, str) or not 2<=len(employee)<=100:
+    if not isinstance(employee, str) or not 2<=len(employee)<=600:
         raise ValueError('Укажите ФИО')
     today = datetime.now(timezone(timedelta(hours=3))).date()
     months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']

@@ -12,7 +12,7 @@ class InitialOperatorTests(TestingSite):
    if q.get('image'):
     c=http.client.HTTPConnection('127.0.0.1',self.port);c.request('GET',q['image']);r=c.getresponse();self.assertEqual(r.status,200);self.assertEqual(r.getheader('Content-Type'),'image/jpeg');self.assertTrue(r.read().startswith(b'\xff\xd8'));c.close()
   for role in ['mechanic','electrician','cashier']:
-   _,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка доступа',position=role));session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
+   _,data,cookie=self.employee_login('Проверка доступа',role);session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
    self.assertEqual(self.request('/api/start',dict(attraction='initial-operator',position='operator'),session)[0],400)
   session=self.login();status,current,_=self.request('/api/start',dict(attraction='initial-operator'),session)
   self.assertEqual(status,200);self.assertEqual(current['version'],bank['version']);self.assertTrue(599<=current['remaining']<=600)

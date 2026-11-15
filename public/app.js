@@ -37,52 +37,19 @@ function parentTable(){
  for(const label of ['ФИО','Номер телефона','Место работы родителей']){const th=el('th',label);th.scope='col';tr.append(th);}head.append(tr);
  for(const i of [1,2]){const row=el('tr');for(const part of ['name','phone','work']){const td=el('td');cells[`parent_${i}_${part}`]=td;row.append(td);}body.append(row);}table.append(head,body);return {table,cells};
 }
-function identifyForSurvey(position){
- title('Анкета сотрудника',positions[position]);app.querySelector('h1')?.remove();
- const layout=el('div',undefined,'survey-journey survey-identity'),f=el('form',undefined,'card questionnaire-form');
- f.append(el('h2','Первый шаг — ваше ФИО'));
- const name=input(f,'Фамилия, имя, отчество','text','employee');name.minLength=2;name.autocomplete='name';
- const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit);
- f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position});document.getElementById('logout').hidden=false;const status=await api('/api/questionnaire-status');if(status.required)await questionnaireForm(null);else{attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();}},submit);};
- layout.append(f);app.append(button('← Выбрать другую должность',()=>login(),'quiet'),layout);
+async function identifyForSurvey(position){
+ if(!auth.user)return accountLogin('attestation',position);
+ auth=await api('/api/account/test-position',{position});attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();
 }
 async function questionnaireForm(attraction){
  const status=await api('/api/questionnaire-status');
- if(!status.required){if(!attraction){chooseModule();return;}attempt=await api('/api/start',{attraction});renderAttempt();window.scrollTo(0,0);return;}
- const [fields,consentTemplate]=await Promise.all([api('/api/questionnaire-fields'),api('/api/consent-template')]);const module=modules.find(m=>m.id===attraction);
- title('Анкета сотрудника',(module?module.name:positions[auth.position])+' · '+auth.employee);
- const layout=el('div',undefined,'survey-journey'),map=el('aside',undefined,'survey-map'),f=el('form',undefined,'card questionnaire-form');f.noValidate=true;
- map.setAttribute('aria-label','Карта прохождения анкеты');map.append(el('h2','Ваш маршрут'),el('p','Три остановки — и к тесту!'));
- const names=['Знакомство','Опыт и навыки','Финиш'],icons=['★','★','🏆'],stops=[];
- names.forEach((name,i)=>{const stop=el('div',undefined,'survey-stop'),coin=el('span',icons[i],'survey-coin');coin.setAttribute('aria-hidden','true');stop.append(coin,el('strong',`${i+1}. ${name}`));stops.push(stop);map.append(stop);});
- const controls={},panels=[],groups=[['employee','position','birth_date','address','family'],['education','skills','experience','additional_info'],['driving','hobbies','health','filled_date']];let step=0,sending=false;
- function input(field){const control=el(field.type==='textarea'?'textarea':'input');control.id='survey-'+field.key;control.name=field.key;if(field.type!=='textarea')control.type=field.type;control.required=field.key!=='additional_info';control.maxLength=field.key==='additional_info'?4000:1000;if(field.type==='textarea'){control.rows=5;control.placeholder='Расскажите о себе то, что считаете важным';}controls[field.key]=control;
- if(field.key==='employee'){control.value=auth.employee;control.readOnly=true;}
- if(field.key==='position'){control.value=positions[auth.position];}
- if(field.key==='filled_date'){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(parts.map(p=>[p.type,p.value]));control.value=`${v.year}-${v.month}-${v.day}`;control.readOnly=true;}
- return control;}
- groups.forEach((group,i)=>{const panel=el('section',undefined,'survey-stage');panel.append(el('h2',`${names[i]} · этап ${i+1} из 3`));group.forEach((key,j)=>{const block=el('div',undefined,'survey-field');if(key==='additional_info')block.classList.add('survey-wide');{const field=fields.find(x=>x.key===key),label=el('label',`${j+1}. ${field.label}`);label.htmlFor='survey-'+key;block.append(label,input(field));}panel.append(block);});panels.push(panel);f.append(panel);});
- const consentBlock=el('section',undefined,'survey-consent survey-wide'),consentTitle=el('h3','Согласие на обработку персональных данных');
- consentTitle.id='personal-data-consent-title';consentBlock.setAttribute('aria-labelledby',consentTitle.id);
- const consentDetails=el('details',undefined,'consent-text');consentDetails.append(el('summary','Ознакомиться с текстом согласия'));
- const consentCopy=el('div',undefined,'consent-copy');for(const paragraph of consentTemplate.text.split('\n\n'))consentCopy.append(el('p',paragraph));consentDetails.append(consentCopy);
- const downloadConsent=button('Скачать согласие с моими данными · Word',async()=>{
-  const response=await fetch('/api/consent-document',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':auth.csrf||''},body:JSON.stringify({questionnaire:{birth_date:controls.birth_date.value}})});
-  if(!response.ok){const error=await response.json();throw Error(error.error||'Не удалось скачать согласие');}
-  const blob=await response.blob(),url=URL.createObjectURL(blob),link=el('a');link.href=url;link.download='Согласие на обработку персональных данных.docx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
- },'quiet consent-download');
- const consentLabel=el('label',undefined,'consent-check'),consentCheck=el('input');consentCheck.type='checkbox';consentCheck.id='personal-data-consent';consentCheck.required=true;consentCheck.checked=false;consentLabel.htmlFor=consentCheck.id;
- consentLabel.append(consentCheck,el('span','Я ознакомлен(а) с текстом согласия и даю согласие на обработку моих персональных данных на изложенных в нём условиях.'));
- consentBlock.append(consentTitle,consentDetails,downloadConsent,el('p','В Word подставляются ФИО, дата рождения и текущая дата. Остальные реквизиты можно заполнить в документе перед подписанием.','fine'),consentLabel);panels[2].append(consentBlock);
- const nav=el('div',undefined,'survey-nav'),back=button('← Назад',()=>show(step-1),'quiet'),next=el('button','Далее →');next.type='submit';nav.append(back,next);f.append(nav);
- function valid(i){for(const control of panels[i].querySelectorAll('input,textarea')){if(!control.readOnly&&!control.value.trim())control.value='';if(!control.reportValidity())return false;}return true;}
- function show(i){step=i;panels.forEach((panel,n)=>{panel.hidden=n!==step;});stops.forEach((stop,n)=>{stop.classList.toggle('current',n===step);stop.classList.toggle('complete',n<step);if(n===step)stop.setAttribute('aria-current','step');else stop.removeAttribute('aria-current');stop.querySelector('.survey-coin').textContent=n<step?'✓':icons[n];});back.hidden=step===0;next.textContent=step===2?(attraction?'Отправить и начать тест →':'Сохранить и выбрать тест →'):'Далее →';}
- f.onsubmit=async e=>{e.preventDefault();if(sending||!valid(step))return;if(step<2){show(step+1);return;}for(let i=0;i<3;i++){show(i);if(!valid(i))return;}sending=true;back.disabled=true;const questionnaire={...Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value])),personal_data_consent:consentCheck.checked,consent_version:consentTemplate.version};try{await action(async()=>{if(attraction){attempt=await api('/api/start',{attraction,questionnaire});f.reset();renderAttempt();}else{await api('/api/questionnaire',{questionnaire});f.reset();chooseModule();}window.scrollTo(0,0);},next);}finally{sending=false;back.disabled=false;}};
- layout.append(map,f);app.append(button(attraction?'← Выбрать другой тест':'← Изменить ФИО',attraction?chooseModule:()=>identifyForSurvey(auth.position),'quiet'),layout);show(0);
+ if(status.required)return accountCompleteQuestionnaire(async()=>{if(attraction)await questionnaireForm(attraction);else chooseModule();});
+ if(!attraction)return chooseModule();
+ attempt=await api('/api/start',{attraction});renderAttempt();window.scrollTo(0,0);
 }
 function login(selectedPosition){
  document.body.classList.remove('module-hub-background');app.classList.remove('module-selection','module-hub');
- if(location.pathname==='/admin')return legacyLogin();
+ if(!auth.user)return accountLogin('attestation',selectedPosition);
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
@@ -98,38 +65,16 @@ function login(selectedPosition){
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
   const list=el('div',undefined,'position-list');
-  for(const id of ['mechanic','electrician','operator','cashier','cleaner']){
+  for(const id of ['mechanic','electrician','operator','cashier']){
    const name=positions[id];
    const b=button('',()=>login(id),'position-choice'),photo=el('img'),copy=el('span',undefined,'position-copy');
    photo.src='/role-'+id+'.jpg';photo.alt='';photo.width=720;photo.height=480;
    copy.append(el('strong',name),el('span',testCount(id),'position-caption'),el('span','Выбрать →','role-cta'));b.append(photo,copy);list.append(b);
   }panel.append(list);
- }else{
-  panel.append(button('← Выбрать другую должность',()=>login(),'quiet'),el('h2',positions[selectedPosition]));
-  const f=el('form');const name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
-  f.append(el('p',selectedPosition==='cashier'?'30 вопросов · 15 из банка + 15 по прайсу · 10 минут':selectedPosition==='cleaner'?'15 вопросов · 30 минут · автопроверка':selectedPosition==='operator'?'15–20 вопросов · 10 минут на тест':'15 вопросов · 10 минут на каждый тест','fine'));
-  const submit=el('button','Продолжить →','full');submit.type='submit';f.append(submit,el('p','ФИО, должность и ответы сохраняются для проверки руководителем.','fine'));
-  f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'employee',employee:name.value,position:selectedPosition});document.getElementById('logout').hidden=false;attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();},submit);};panel.append(f);
  }
  layout.append(intro,panel);app.append(layout);
 }
-function legacyLogin(){
- stopTimer();const admin=location.pathname==='/admin';document.body.classList.toggle('home-background',!admin);app.innerHTML='';const hero=el('div',undefined,'hero'),intro=el('section',undefined,'intro');
- intro.append(el('div','ЦЕНТР ОБУЧЕНИЯ СОТРУДНИКОВ','eyebrow'),el('h1',admin?'Знания команды.\nПод вашим контролем.':'Уверенность\nв каждом действии.'),el('p',admin?'Проверяйте результаты, разбирайте ситуационные ответы и определяйте темы для повторного обучения.':'Проверка знаний сотрудников ЦПКиО Волгограда. Укажите ФИО и выберите свою должность. Готовые тесты доступны операторам-контролёрам.'));
- const features=el('div',undefined,'feature-grid');for(const [a,b]of[['15–30','вопросов в билете'],['13 + 2','тесты и ситуации'],['10 мин','на один аттракцион']]){const s=el('div');s.append(el('b',a),el('span',b));features.append(s);}intro.append(features);const scene=el('div',undefined,'scene');for(let i=0;i<16;i++){const s=el('span');s.style.height=(35+(i*19)%78)+'px';scene.append(s);}intro.append(scene);
- const f=el('form',undefined,'card');f.append(el('span',admin?'Раздел руководителя':'Проверка знаний · 3 аттракциона','pill'),el('h2',admin?'Вход руководителя':'Начать проверку'),el('p',admin?'Войдите с паролем администратора.':'Вопросы выдаются по одному. Результат и разбор появятся после завершения.','muted'));
- let name,position,pass;
- if(admin){pass=input(f,'Пароль руководителя','password','password');pass.autocomplete='current-password';}
- else{
-  name=input(f,'ФИО сотрудника','text','employee');name.minLength=2;name.autocomplete='name';
-  const label=el('label','Должность');label.htmlFor='position';position=el('select');position.id='position';position.required=true;
-  const empty=el('option','Выберите должность');empty.value='';position.append(empty);
-  for(const [id,text]of Object.entries(positions)){const option=el('option',text);option.value=id;position.append(option);}f.append(label,position);
-  const notice=el('p','','fine');position.onchange=()=>{notice.textContent=position.value&&position.value!=='operator'?'Тесты для этой должности готовятся. Сейчас доступны тесты операторов-контролёров.':'';};f.append(notice);
- }
- const submit=el('button',admin?'Войти в кабинет →':'Продолжить →','full');submit.type='submit';f.append(submit,el('p',admin?'Доступ к результатам ограничен паролем.':'ФИО, должность и ответы сохраняются для проверки руководителем. Пароль сотруднику не нужен.','fine'));
- f.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',admin?{role:'admin',password:pass.value}:{role:'employee',employee:name.value,position:position.value});document.getElementById('logout').hidden=false;if(admin)await dashboard();else{attempt=await api('/api/current');if(!attempt||attempt.finished)return chooseModule();renderAttempt();}},submit);};hero.append(intro,f);app.append(hero);
-}
+function legacyLogin(){return accountLogin('manager');}
 function questionImage(parent,q){
  if(!q.image)return;
  const figure=el('figure',undefined,'question-figure'),img=el('img');img.src=q.image;img.alt=q.image_caption||'Иллюстрация к вопросу';img.loading='lazy';
@@ -226,27 +171,26 @@ function mainModuleIcon(kind){
 }
 function mainModules(){
  title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
- const eyebrow=app.querySelector('.eyebrow'),hubLogo=el('img',undefined,'hub-park-logo');hubLogo.src='/park-logo.png';hubLogo.alt='ЦПКиО г. Волгограда';hubLogo.width=180;hubLogo.height=116;eyebrow.replaceChildren(hubLogo);
+ app.querySelector('.eyebrow')?.remove();
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
- for(const [id,name,description]of [['qualification','Требования к квалификации обслуживающего персонала аттракциона','Квалификационные требования к персоналу'],['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
+ for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
   icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span','Открыть модуль →','main-module-link'));grid.append(card);
  }
  app.append(grid,el('p','ООО «Парк». Все права защищены','hub-copyright'));
 }
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
-function trainingModule(){
- title('Обучение','Учебные материалы и подготовка сотрудников');
- const layout=el('div',undefined,'qualification-layout training-layout'),law=el('section',undefined,'card qualification-content');
- law.append(el('h2','Правовая основа'),el('p','Федеральный закон от 02.11.2026 № 343-ФЗ «Об аттракционах»','qualification-source'),el('h3','Статья 17. Организация обучения и организация аттестации обслуживающего персонала аттракциона'));
- const quote=el('blockquote',undefined,'qualification-law'),points=[[{"text":"1. Квалификация обслуживающего персонала аттракциона должна соответствовать требованиям к квалификации обслуживающего персонала аттракциона, указанным в эксплуатационной документации аттракциона. В случае отсутствия в эксплуатационной документации аттракциона требований к квалификации обслуживающего персонала аттракциона требования к квалификации обслуживающего персонала аттракциона определяются должностными обязанностями на конкретном рабочем месте, а также должностными инструкциями, разработанными эксплуатантом аттракциона. ","bold":false}],[{"text":"2. ","bold":false},{"text":"Обслуживающий персонал аттракциона перед допуском к работе с аттракционом должен быть обучен безопасной эксплуатации аттракциона, действиям в нештатных ситуациях, наступивших в момент эксплуатации аттракциона, действиям по обеспечению доступа инвалидов к аттракционам","bold":true},{"text":" и быть аттестованным. Обязанности по организации обучения и организации аттестации обслуживающего персонала аттракциона лежат на эксплуатанте аттракциона. Аттестация обслуживающего персонала аттракциона может быть проведена эксплуатантом аттракциона. ","bold":false}],[{"text":"3. Эксплуатант аттракциона самостоятельно определяет возможные формы и методы обучения обслуживающего персонала аттракциона, а также место и срок обучения. ","bold":false}],[{"text":"4. Сведения об обучении обслуживающего персонала аттракциона работе с аттракционом и об аттестации обслуживающего персонала аттракциона фиксируются эксплуатантом аттракциона в журнале учета ежедневного допуска аттракциона к эксплуатации. ","bold":false}]];
- for(const runs of points){const paragraph=el('p');for(const run of runs){if(run.bold)paragraph.append(el('strong',run.text));else paragraph.append(document.createTextNode(run.text));}quote.append(paragraph);}
- law.append(quote);
- const materials=el('section',undefined,'card qualification-attractions');materials.append(el('h2','Учебные материалы'));
- const list=el('div',undefined,'training-topic-list');
- for(const [i,[id,name]]of trainingTopics.entries()){const item=button('',()=>{location.hash='training/'+id;},'training-topic-button');item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'),el('strong',name),el('span','→','training-topic-arrow'));list.append(item);}materials.append(list);
- layout.append(law,materials);app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
+const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
+function trainingModule(audience=null){
+ if(!auth.user)return accountLogin('training');
+ const selected=trainingAudiences.find(([key])=>key===audience);
+ title(selected?selected[1]:'Обучение','Учебные материалы');
+ const list=el('section',undefined,'card training-topic-list');
+ for(const [i,[id,name]]of (selected?trainingTopics:trainingAudiences).entries()){
+  const item=button('',()=>{location.hash='training/'+(selected?audience+'/':'')+id;},'training-topic-button');item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'),el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
+ }
+ app.append(button(selected?'← К подразделам обучения':'← На главную',()=>{location.hash=selected?'training':'';},'quiet'),list);
 }
 async function qualificationModule(){
  const review=await api('/api/qualification-requirements');
@@ -300,31 +244,29 @@ async function qualificationModule(){
  attractions.append(label,select,example,unmatched);layout.append(content,attractions);
  app.append(button('← К выбору модуля',()=>{location.hash='';},'quiet'),layout);
 }
-async function trainingTopicModule(id,openAttraction=null){
+async function trainingTopicModule(id,openAttraction=null,audience='technical'){
+ if(!auth.user)return accountLogin('training');
+ if(!trainingAudiences.some(([key])=>key===audience))return trainingModule();
  const topic=trainingTopics.find(([key])=>key===id);if(!topic)return trainingModule();
  const materials=await api('/api/training-materials');
- title(topic[1],'Обучение сотрудников');
- app.append(button('← К направлениям обучения',()=>{location.hash='training';},'quiet'));
+ title(topic[1],trainingAudiences.find(([key])=>key===audience)[1]);
+ app.append(button('← К направлениям обучения',()=>{location.hash='training/'+audience;},'quiet'));
  const content=el('section',undefined,'card');content.append(el('h2','Учебные материалы'),el('p','Выберите аттракцион и раскройте раздел с материалами.','muted'));
  const management=el('section',undefined,'training-management');
- if(auth.role!=='admin'){
-  const login=el('form');login.hidden=true;const password=input(login,'Пароль руководителя','password','training-admin-password');password.autocomplete='current-password';
-  const submit=el('button','Войти для загрузки','button');submit.type='submit';login.append(submit);
-  login.onsubmit=e=>{e.preventDefault();action(async()=>{auth=await api('/api/login',{role:'admin',password:password.value});await trainingTopicModule(id);},submit);};
-  management.append(button('Управление материалами',()=>{login.hidden=!login.hidden;},'quiet'),login);
- }else management.append(el('p','Режим руководителя: можно добавлять и удалять материалы.','fine'));
+ if(auth.role!=='admin')management.append(el('p','Загружать и удалять материалы может руководитель.','fine'));
+ else management.append(el('p','Режим руководителя: можно добавлять и удалять материалы.','fine'));
  content.append(management);
  const label=el('label','Поиск аттракциона');label.htmlFor='training-attraction-search';const search=el('input');search.id=label.htmlFor;search.type='search';search.placeholder='Название аттракциона';
  const count=el('p',undefined,'fine'),list=el('div',undefined,'training-materials-list');content.append(label,search,count,list);
  const cards=[];
  for(const attraction of attractionDirectory){
-  const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id);
+  const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id&&(!m.audience||m.audience==='general'||m.audience===audience));
   section.open=attraction.id===openAttraction;section.append(el('summary',attraction.label+' · '+files.length+' '+(files.length===1?'файл':'файлов')));
   const body=el('div');body.append(el('h3',attraction.name));
   if(!files.length)body.append(el('p','Материалы пока не загружены.','muted'));
   for(const file of files){const row=el('div',undefined,'training-material-file'),link=el('a','Скачать','button quiet');link.href='/api/training-materials/'+file.id;link.download=file.filename;
    row.append(el('h4',file.title),el('p',file.filename+' · '+(file.size/1024/1024<1?Math.ceil(file.size/1024)+' КБ':(file.size/1024/1024).toFixed(1)+' МБ'),'fine'),link);
-   if(auth.role==='admin'){const confirm=el('div');confirm.hidden=true;confirm.append(el('p','Удалить файл «'+file.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:file.id,confirmation:file.id});await trainingTopicModule(id,attraction.id);},'quiet danger-text'),button('Отмена',()=>{confirm.hidden=true;},'quiet'));row.append(button('Удалить',()=>{confirm.hidden=false;},'quiet danger-text'),confirm);}
+   if(auth.role==='admin'){const confirm=el('div');confirm.hidden=true;confirm.append(el('p','Удалить файл «'+file.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:file.id,confirmation:file.id});await trainingTopicModule(id,attraction.id,audience);},'quiet danger-text'),button('Отмена',()=>{confirm.hidden=true;},'quiet'));row.append(button('Удалить',()=>{confirm.hidden=false;},'quiet danger-text'),confirm);}
    body.append(row);
   }
   if(auth.role==='admin'){
@@ -332,7 +274,7 @@ async function trainingTopicModule(id,openAttraction=null){
    const fileLabel=el('label','Файл'),fileInput=el('input');fileInput.type='file';fileInput.id='material-file-'+attraction.id;fileInput.required=true;fileInput.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';fileLabel.htmlFor=fileInput.id;
    const submit=el('button','Загрузить файл','button');submit.type='submit';const status=el('p',undefined,'fine');status.setAttribute('role','status');
    form.append(fileLabel,fileInput,el('p','PDF, Word, PowerPoint, Excel, JPG, PNG, TXT · до 20 МБ на файл','fine'),submit,status);
-   form.onsubmit=e=>{e.preventDefault();action(async()=>{const file=fileInput.files[0];if(!file)throw Error('Выберите файл');if(file.size>20*1024*1024||!file.size)throw Error('Размер файла: от 1 байта до 20 МБ');status.textContent='Загрузка…';try{const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(file);});await api('/api/admin/training-materials/upload',{topic:id,attraction:attraction.id,filename:file.name,title:name.value,data:encoded});await trainingTopicModule(id,attraction.id);}catch(error){status.textContent='Файл не загружен. '+error.message;throw error;}},submit);};
+   form.onsubmit=e=>{e.preventDefault();action(async()=>{const file=fileInput.files[0];if(!file)throw Error('Выберите файл');if(file.size>20*1024*1024||!file.size)throw Error('Размер файла: от 1 байта до 20 МБ');status.textContent='Загрузка…';try{const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(file);});await api('/api/admin/training-materials/upload',{topic:id,audience,attraction:attraction.id,filename:file.name,title:name.value,data:encoded});await trainingTopicModule(id,attraction.id,audience);}catch(error){status.textContent='Файл не загружен. '+error.message;throw error;}},submit);};
    body.append(form);
   }
   section.append(body);list.append(section);cards.push([attraction,section]);
@@ -341,25 +283,22 @@ async function trainingTopicModule(id,openAttraction=null){
  search.value='';search.oninput=filter;filter();app.append(content);
 }
 async function routeMainModule(){
- if(location.pathname==='/admin')return;
- if(location.hash.startsWith('#training/'))return trainingTopicModule(location.hash.slice('#training/'.length));
- if(location.hash==='#training')return trainingModule();
- if(location.hash==='#qualification')return qualificationModule();
+ auth=await api('/api/me');
+ if(auth.user&&auth.role==='employee'&&!auth.user.questionnaireComplete)return accountCompleteQuestionnaire(routeMainModule);
+ if(location.hash==='#account')return personalCabinet();
+ if(location.pathname==='/admin')return managerCabinet();
+ const route=location.hash.slice(1).split('/');
+ if(route[0]==='training'){
+  if(route.length===1)return trainingModule();
+  if(trainingAudiences.some(([key])=>key===route[1]))return route[2]?trainingTopicModule(route[2],null,route[1]):trainingModule(route[1]);
+  return trainingTopicModule(route[1]);
+ }
+ if(location.hash==='#qualification'){if(!auth.user)return accountLogin('qualification');return qualificationModule();}
  if(location.hash!=='#attestation')return mainModules();
- if(!auth.role||(auth.role==='employee'&&!auth.employee))login();
- else if(auth.role==='admin')await dashboard();
- else{attempt=await api('/api/current');if(attempt)renderAttempt();else chooseModule();}
- app.prepend(button('← К выбору модуля',()=>{location.hash='';},'quiet module-home'));
+ if(!auth.user)return accountLogin('attestation');
+ if(!auth.user.profile.dept)return accountProfile(true,()=>login());
+ attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else login();
+ app.prepend(button('← На главную',()=>{location.hash='';},'quiet module-home'));
 }
 window.addEventListener('hashchange',()=>action(routeMainModule));
-action(async()=>{
- modules=await api('/api/modules');auth=await api('/api/me');document.getElementById('logout').hidden=!auth.role;
- if(location.pathname==='/admin'){
-  if(auth.role==='admin')return dashboard();
-  if(!auth.role)return legacyLogin();
-  title('Раздел руководителя','Для просмотра результатов войдите с паролем руководителя.');
-  app.append(button('Сменить пользователя',async()=>{await api('/api/logout',{});auth={};login();}));return;
- }
- await routeMainModule();
-});
-
+action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');await routeMainModule();});

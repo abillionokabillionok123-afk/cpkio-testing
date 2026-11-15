@@ -315,3 +315,7 @@ body>header{background:transparent!important;border-bottom-color:rgba(96,118,111
 body.module-hub-background>header .corporate-label,body.module-hub-background>header .manager-icon-button{color:#f2fff8}
 body.module-hub-background>header{border-bottom-color:rgba(255,255,255,.18)}
 body.module-hub-background>header .manager-icon-button:hover{background:rgba(255,255,255,.12)}
+
+
+/* Personal accounts and access management. */
+.account-form{max-width:620px;margin:24px auto}.account-form>.quiet{margin-top:16px}.account-profile,.account-results,.account-events{margin:24px 0}.account-profile>.quiet{margin:6px 8px 6px 0}.account-actions{display:flex;gap:16px;flex-wrap:wrap;margin-top:28px}.account-notice{padding:12px 16px;border-radius:10px;background:#e8f4ed;color:#07553d;font-size:14px}.account-pagination{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:20px 0}.training-topic-list{margin-top:24px}.training-attraction-section>div{padding-top:18px}.training-material-file{padding:16px 0;border-bottom:1px solid var(--line)}.training-material-file h4{overflow-wrap:anywhere}.training-material-file .button,.training-material-file button{margin-right:10px}header nav{flex-wrap:nowrap}.account-events table{min-width:520px}@media(max-width:700px){header{align-items:center}header .brand{flex:1;min-width:0}header .corporate-label{white-space:normal;line-height:1.4}header nav{gap:8px}.manager-icon-button{width:40px;height:40px;flex-basis:40px}.account-actions{flex-direction:column}.account-form{padding:22px}}
