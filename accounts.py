@@ -59,7 +59,7 @@ class AccountMixin:
   return dict(role=s['role'],csrf=s['csrf'],employee=s['employee'],position=s['position'],user=dict(id=s['user_id'],username=s['username'],name=s['employee'],role=s['role'],active=True,profile=json.loads(s['profile']),questionnaireComplete=complete))
  def account_get(self,path):
   if path=='/api/registration-consent.docx':self.send(TEMPLATE,content_type=MIME,download='personal-data-consent-template.docx');return True
-  if path=='/api/account-config':self.send(dict(departments=DEPARTMENTS,education=EDUCATION,passwordMinLength=12,fields=[dict(key=k,label=l,type=t,required=k!='additional_education') for k,l,t in QUESTIONNAIRE_FIELDS],consent=dict(version=CONSENT_VERSION,text=template_text())));return True
+  if path=='/api/account-config':self.send(dict(departments=DEPARTMENTS,education=EDUCATION,passwordMinLength=12,fields=[dict(key=k,label=l,type=t,required=k not in ('additional_education','professional_advantages')) for k,l,t in QUESTIONNAIRE_FIELDS],consent=dict(version=CONSENT_VERSION,text=template_text())));return True
   if path in ('/api/account/documentation-studies','/api/admin/documentation-studies'):
    session=self.require(admin=path.startswith('/api/admin/'))
    with self.account_db() as c:

@@ -21,7 +21,7 @@ def validate_questionnaire(value,session):
  result={}
  for key,label,kind in QUESTIONNAIRE_FIELDS:
   v=value.get(key,'');limit=4000 if kind=='textarea' else 200
-  if not isinstance(v,str) or len(v)>limit or (key!='additional_education' and not v.strip()):raise ValueError('Заполните поле «'+label+'» (до '+str(limit)+' символов)')
+  if not isinstance(v,str) or len(v)>limit or (key not in ('additional_education','professional_advantages') and not v.strip()):raise ValueError('Заполните поле «'+label+'» (до '+str(limit)+' символов)')
   result[key]=v.strip()
  if result['dept'] not in DEPARTMENTS:raise ValueError('Выберите структурное подразделение из списка')
  if result['education'] not in EDUCATION:raise ValueError('Выберите образование из списка')
