@@ -241,11 +241,8 @@ async function qualificationModule(){
   const scroll=el('div',undefined,'qualification-table-scroll');scroll.append(table);example.append(scroll);
   if(record){if(confirmed&&record.note)example.append(el('p',record.note,'qualification-review-note'));example.append(evidenceBlock(record));}
  }
- const unassigned=review.records.filter(r=>!r.attraction_ids.length),unmatched=el('details',undefined,'qualification-unmatched');
- unmatched.append(el('summary','Документы, требующие сопоставления с перечнем ('+unassigned.length+')'));
- for(const record of unassigned){const section=el('section',undefined,'qualification-unmatched-item');section.append(el('h3',record.source),el('p',record.note,'qualification-review-note'));if(record.common.length)section.append(el('h4','Найдено в документе'),entryList(record.common));for(const [role,title]of roles)if(record.roles[role].length)section.append(el('h4',title),entryList(record.roles[role]));section.append(evidenceBlock(record));unmatched.append(section);}
  select.onchange=showAttraction;showAttraction();
- attractions.append(label,select,example,unmatched);layout.append(attractions);
+ attractions.append(label,select,example);layout.append(attractions);
  app.append(button('← Организационные документы',()=>{location.hash='organizational-documents';},'quiet'),layout);
 }
 async function trainingTopicModule(id,openAttraction=null,audience='technical',selectedAttraction=null){
