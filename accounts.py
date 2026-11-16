@@ -110,7 +110,11 @@ class AccountMixin:
    with self.account_db() as c:
     c.execute('BEGIN IMMEDIATE');c.execute('DELETE FROM account_limits WHERE until<?',(now,));limit=c.execute('SELECT * FROM account_limits WHERE key=?',(key,)).fetchone()
     if limit and limit['count']>=10:self.send({'error':'Слишком много попыток. Повторите через 15 минут'},429);return True
-    u=c.execute('SELECT * FROM account_users WHERE username=?',(username,)).fetchone();valid=password_matches(password,u['password'] if u else '0'*32+':'+'0'*128)
+    u=c.execute('SELECT * FROM account_users WHERE username=?',(username,)).fetchone()
+    if u is None:
+     matches=[row for row in c.execute('SELECT * FROM account_users') if normalize(row['name'])==username]
+     if len(matches)==1:u=matches[0]
+    valid=password_matches(password,u['password'] if u else '0'*32+':'+'0'*128)
     if not u or not u['active'] or not valid:
      c.execute('INSERT INTO account_limits VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+1',(key,1,now+900))
     else:
