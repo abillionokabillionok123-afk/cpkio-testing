@@ -1,5 +1,6 @@
 """One-time employee registration questionnaire."""
 import time
+import re
 from datetime import date,datetime,timezone,timedelta
 from consent import CONSENT_VERSION
 DEPARTMENTS=['Дирекция','Служба эксплуатации','Служба энергетики','Служба сервиса','Служба кассиров','Служба корпоративного развития']
@@ -8,6 +9,8 @@ QUESTIONNAIRE_FIELDS=[
  ('surname','Фамилия','text'),('givenName','Имя','text'),('patronymic','Отчество','text'),
  ('dept','Структурное подразделение','select'),('position','Должность','text'),
  ('birth_date','Дата рождения','date'),('address','Город/муниципальное образование текущего проживания','textarea'),
+ ('phone','Контактный телефон для связи','tel'),
+ ('email','Адрес электронной почты для связи','email'),
  ('education','Образование','select'),
  ('diploma_specialty','Специальность/профессия/квалификация (по диплому об образовании)','textarea'),
  ('additional_education','Дополнительное образование','textarea'),
@@ -22,6 +25,8 @@ def validate_questionnaire(value,session):
   result[key]=v.strip()
  if result['dept'] not in DEPARTMENTS:raise ValueError('Выберите структурное подразделение из списка')
  if result['education'] not in EDUCATION:raise ValueError('Выберите образование из списка')
+ if not re.fullmatch(r'[+\d\s().-]+',result['phone']) or not 7<=len(re.sub(r'\D','',result['phone']))<=15:raise ValueError('Укажите корректный контактный телефон')
+ if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',result['email']):raise ValueError('Укажите корректный адрес электронной почты')
  today=datetime.now(timezone(timedelta(hours=4))).date()
  try:
   born=date.fromisoformat(result['birth_date'])
@@ -31,3 +36,4 @@ def validate_questionnaire(value,session):
  if len(name)>600:raise ValueError('ФИО слишком длинное')
  result.update(employee=name,filled_date=today.isoformat(),questionnaire_version='registration-2026-11-15',personal_data_consent=dict(accepted=True,accepted_at=int(time.time()),version=CONSENT_VERSION,employee=name))
  return result
+

@@ -3,7 +3,7 @@ import hashlib,hmac,json,os,re,secrets,time,unicodedata
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 from questionnaire import DEPARTMENTS, EDUCATION, QUESTIONNAIRE_FIELDS, validate_questionnaire
-from consent import CONSENT_VERSION, template_text, TEMPLATE, MIME
+from consent import CONSENT_VERSION, template_text, TEMPLATE, MIME, build_document
 POSITIONS={'operator','mechanic','electrician','cashier'}
 def normalize(value):return ' '.join(unicodedata.normalize('NFKC',value).split()).casefold()
 def password_hash(value):
@@ -92,6 +92,8 @@ class AccountMixin:
    self.send(dict(user=public_user(target),events=[dict(r) for r in events],attempts=[self.account_attempt(r) for r in rows]));return True
   return False
  def account_post(self,path,p):
+  if path=='/api/registration-consent.docx':
+   self.send(build_document(p.get('employee'),{}),content_type=MIME,download='personal-data-consent.docx');return True
   if path=='/api/register':
    profile=profile_input(p);questionnaire=validate_questionnaire(p,{});validate_password(p.get('password'));name=' '.join(profile[k] for k in ('surname','givenName','patronymic'));username=normalize(name);now=int(time.time());ip=hashlib.sha256(('register:'+self.client_address[0]).encode()).hexdigest()
    with self.account_db() as c:
@@ -182,3 +184,4 @@ class AccountMixin:
   if path in ('/api/account/profile','/api/account/test-position'):self.send(self.account_view(self.account_session()))
   else:self.send({'ok':True})
   return True
+
