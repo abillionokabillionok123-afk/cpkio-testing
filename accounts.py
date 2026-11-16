@@ -42,6 +42,13 @@ def initialize_accounts(c):
  for table in ('sessions','attempts'):
   if 'user_id' not in {r['name'] for r in c.execute('PRAGMA table_info('+table+')')}:c.execute('ALTER TABLE '+table+' ADD COLUMN user_id INTEGER')
  c.execute('CREATE INDEX IF NOT EXISTS account_attempts_user ON attempts(user_id,started)')
+ # Explicit administrator assignment requested for the existing Strelnikov account.
+ targets=[u for u in c.execute('SELECT id,username,name,role FROM account_users')
+          if normalize(u['username'])=='стрельников' or normalize(u['name'])=='стрельников евгений иванович']
+ if len(targets)==1 and targets[0]['role']!='admin':
+  c.execute("UPDATE account_users SET role='admin' WHERE id=?",(targets[0]['id'],))
+  event(c,targets[0]['id'],'role_changed',detail='Права администратора предоставлены владельцем приложения: Стрельников')
+
  admin=os.environ.get('ADMIN_USERNAME','admin');password=os.environ.get('ADMIN_PASSWORD','')
  if password and not c.execute('SELECT 1 FROM account_users WHERE username=?',(normalize(admin),)).fetchone():
   now=int(time.time());c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',(normalize(admin),'Руководитель','admin',password_hash(password),json.dumps(dict(createdAt=now,passwordChangedAt=now,loginCount=0),ensure_ascii=False)))
