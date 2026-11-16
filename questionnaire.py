@@ -7,7 +7,7 @@ EDUCATION=['Среднее','Среднее специальное','Высше�
 QUESTIONNAIRE_FIELDS=[
  ('surname','Фамилия','text'),('givenName','Имя','text'),('patronymic','Отчество','text'),
  ('dept','Структурное подразделение','select'),('position','Должность','text'),
- ('birth_date','Дата рождения','date'),('address','Место текущего проживания','textarea'),
+ ('birth_date','Дата рождения','date'),('address','Город/муниципальное образование текущего проживания','textarea'),
  ('education','Образование','select'),
  ('diploma_specialty','Специальность/профессия/квалификация (по диплому об образовании)','textarea'),
  ('additional_education','Дополнительное образование','textarea'),
