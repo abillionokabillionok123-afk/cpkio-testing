@@ -5,12 +5,15 @@ class CashierTests(TestingSite):
  def test_cashier_access_and_scoring(self):
   status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
   counts={p:sum(p in m['positions'] for m in modules) for p in app.POSITIONS}
-  self.assertEqual(counts,dict(operator=6,mechanic=4,electrician=4,cashier=1,cleaner=1))
-  for role in app.POSITIONS:
-   status,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка раздела кассиров',position=role))
+  self.assertEqual(counts,dict(operator=6,mechanic=4,electrician=4,cashier=1,cleaner=0))
+  for role in (p for p in app.POSITIONS if p!='cleaner'):
+   status,data,cookie=self.employee_login('Проверка раздела кассиров',role)
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
    if role!='cashier':
-    self.assertEqual(self.request('/api/start',dict(attraction='cashier-basics'),session)[0],400);continue
+    status,result,_=self.request('/api/start',dict(attraction='cashier-basics'),session)
+    if role in ('mechanic','electrician'):self.assertEqual(status,200);self.assertNotEqual(result['attraction'],'cashier-basics')
+    else:self.assertEqual(status,400)
+    continue
    self.assertEqual(self.request('/api/start',dict(attraction='mill',position='operator'),session)[0],400)
    status,current,_=self.request('/api/start',dict(attraction='cashier-basics'),session);self.assertEqual(status,200)
    self.assertEqual(current['position'],'cashier');self.assertTrue(599<=current['remaining']<=600)

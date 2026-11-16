@@ -1,10 +1,11 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY qualification-requirements.json job-instructions.json consent.py app.py laguna.json cashier-prices.json cleaner.json bank.json coaster.json mill.json seventh-mechanic.json seventh-electrician.json coaster-mechanic.json coaster-electrician.json mill-mechanic.json mill-electrician.json cashier.json initial-operator.json tower-operator.json tower-mechanic.json tower-electrician.json ./
+COPY qualification-requirements.json job-instructions.json consent.py questionnaire.py accounts.py messaging.py app.py laguna.json cashier-prices.json cleaner.json bank.json coaster.json mill.json seventh-mechanic.json seventh-electrician.json coaster-mechanic.json coaster-electrician.json mill-mechanic.json mill-electrician.json cashier.json initial-operator.json tower-operator.json tower-mechanic.json tower-electrician.json ./
 COPY public ./public
 ENV PORT=8000 DB_PATH=/data/cpkio.sqlite3 COOKIE_SECURE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=10s --start-period=60s --retries=5 \
   CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/health', timeout=8)" || exit 1
 CMD ["python", "app.py"]
+
 

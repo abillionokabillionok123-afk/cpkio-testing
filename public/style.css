@@ -315,3 +315,19 @@ body>header{background:transparent!important;border-bottom-color:rgba(96,118,111
 body.module-hub-background>header .corporate-label,body.module-hub-background>header .manager-icon-button{color:#f2fff8}
 body.module-hub-background>header{border-bottom-color:rgba(255,255,255,.18)}
 body.module-hub-background>header .manager-icon-button:hover{background:rgba(255,255,255,.12)}
+
+
+/* Personal accounts and access management. */
+.account-form{max-width:620px;margin:24px auto}.account-form>.quiet{margin-top:16px}.account-profile,.account-results,.account-events{margin:24px 0}.account-profile>.quiet{margin:6px 8px 6px 0}.account-actions{display:flex;gap:16px;flex-wrap:wrap;margin-top:28px}.account-notice{padding:12px 16px;border-radius:10px;background:#e8f4ed;color:#07553d;font-size:14px}.account-pagination{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:20px 0}.training-topic-list{margin-top:24px}.training-attraction-section>div{padding-top:18px}.training-material-file{padding:16px 0;border-bottom:1px solid var(--line)}.training-material-file h4{overflow-wrap:anywhere}.training-material-file .button,.training-material-file button{margin-right:10px}header nav{flex-wrap:nowrap}.account-events table{min-width:520px}@media(max-width:700px){header{align-items:center}header .brand{flex:1;min-width:0}header .corporate-label{white-space:normal;line-height:1.4}header nav{gap:8px}.manager-icon-button{width:40px;height:40px;flex-basis:40px}.account-actions{flex-direction:column}.account-form{padding:22px}}
+
+.attestation-chart{display:block;width:100%;height:auto;max-height:320px;margin-top:20px}.attestation-chart-axis{fill:none;stroke:#b4c7bf;stroke-width:1}.attestation-chart-line{fill:none;stroke:#0b6659;stroke-width:3}.attestation-chart-point{fill:#0b6659;stroke:#fff;stroke-width:1.5}.attestation-chart text{fill:#53675e;font-size:12px}.documentation-tiles .attraction-choice{min-height:160px}.documentation-tiles .attraction-choice strong{font-size:17px;line-height:1.45}
+
+.documentation-tile{padding:16px}.documentation-tile .attraction-choice{width:100%;border:0;border-radius:12px;box-shadow:none;min-height:150px;padding:16px 8px}.documentation-tile .attraction-choice svg{width:42px;height:42px;color:#0b6659}.documentation-study-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;margin:14px 0}.documentation-study-check input{width:18px;height:18px;flex:0 0 18px;margin:1px 0 0;padding:0;accent-color:#0b6659}.documentation-tile[hidden]{display:none}.documentation-tile>.quiet{width:100%;font-size:12px}.documentation-tiles .attraction-choice[hidden]{display:none}
+
+.notification-bell{position:relative;background:transparent}.notification-bell>span:not([hidden]){position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;border-radius:10px;display:grid;place-items:center;padding:0 4px;background:#d56024;color:white;font-size:10px;line-height:1}.notification-body{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:600px){header{flex-wrap:wrap}header nav{margin-left:auto}.registration-form{padding:20px}}
+
+.main-module-card.organizational-documents{grid-column:1/-1;min-height:230px}.main-module-card.organizational-documents>strong{font-size:clamp(24px,3vw,34px);max-width:820px}.main-module-card.organizational-documents .main-module-description{max-width:650px}
+
+.learning-leaderboard{margin-top:32px;text-align:left;color:#173344}.learning-leaderboard h2{color:#07553d}.learning-leaderboard h3{margin-top:26px}.learning-leaderboard label{color:#173344}.learning-leaderboard table{min-width:650px}.learning-leaderboard select{max-width:360px}
+
+.organizational-documents-content{min-width:0}.organizational-documents-content>.training-topic-button{margin-bottom:20px}.organizational-documents-content>.account-results{margin-top:0}

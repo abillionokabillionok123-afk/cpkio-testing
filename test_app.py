@@ -1,4 +1,6 @@
 import http.client, json, os, tempfile, threading, unittest
+from contextlib import nullcontext
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 import app
 
@@ -16,6 +18,9 @@ class TestingSite(unittest.TestCase):
 
     def setUp(self):
         app.LIMITS.clear()
+        with app.db() as c:
+            for table in ('account_questionnaires','account_events','account_limits','sessions','attempts','questionnaires','audit','training_materials','documentation_studies','technical_assignments','notification_preferences','notifications'):c.execute('DELETE FROM '+table)
+            c.execute("DELETE FROM account_users WHERE username!='admin'")
 
     def request(self,path,data=None,session=None,csrf=True,extra=None,survey=True):
         if path=='/api/start' and isinstance(data,dict) and survey and 'questionnaire' not in data:
@@ -26,107 +31,30 @@ class TestingSite(unittest.TestCase):
             headers['Cookie']=session['cookie']
             if csrf:headers['X-CSRF-Token']=session['csrf']
         headers.update(extra or {})
-        c.request('GET' if data is None else 'POST',path,None if data is None else json.dumps(data),headers)
-        r=c.getresponse();cookie=r.getheader('Set-Cookie');raw=r.read();status=r.status;c.close()
+        forced=None
+        if path=='/api/start' and isinstance(data,dict) and data.get('attraction') in app.TECHNICAL_BY_ATTRACTION:
+            # Bank tests pin the server RNG; clients cannot select technical modules.
+            forced=data['attraction']
+        with patch('app.secrets.choice',return_value=forced) if forced else nullcontext():
+            c.request('GET' if data is None else 'POST',path,None if data is None else json.dumps(data),headers)
+            r=c.getresponse();cookie=r.getheader('Set-Cookie');raw=r.read();status=r.status;c.close()
         return status,json.loads(raw),cookie
 
+    def employee_login(self,employee='Иванов Иван Иванович',position='operator'):
+        parts=employee.split();profile=dict(surname=parts[0],givenName=parts[1] if len(parts)>1 else 'Иван',patronymic=(' '.join(parts[2:]) if len(parts)>2 else 'Тестовый')+(' '+position if position!='operator' else ''),dept='Служба эксплуатации',position='Тестовая должность',birth_date='1990-01-01',address='Волгоград',education='Высшее',diploma_specialty='Инженер',additional_education='',professional_advantages='Профессиональные навыки',personal_data_consent=True,consent_version=app.CONSENT_VERSION,password='employee-test-password')
+        status,created,_=self.request('/api/register',profile)
+        self.assertIn(status,(201,409))
+        username=' '.join(profile[k] for k in ('surname','givenName','patronymic')).casefold()
+        status,data,cookie=self.request('/api/login',dict(username=username,password=profile['password']))
+        if status==200:
+            session=dict(cookie=cookie.split(';')[0],csrf=data['csrf']);status,data,_=self.request('/api/account/test-position',dict(position=position),session)
+        return status,data,cookie
+
     def login(self,role='employee'):
-        password='test-admin-password' if role=='admin' else 'test-employee-code'
-        status,data,cookie=self.request('/api/login',dict(role=role,password=password) if role=='admin' else dict(role=role,employee='Иванов Иван Иванович',position='operator'));self.assertEqual(status,200)
-        self.assertIn('HttpOnly',cookie);self.assertIn('SameSite=Strict',cookie)
+        if role=='admin':status,data,cookie=self.request('/api/login',dict(username='admin',password='test-admin-password'))
+        else:status,data,cookie=self.employee_login()
+        self.assertEqual(status,200);self.assertIn('HttpOnly',cookie);self.assertIn('SameSite=Strict',cookie)
         return dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-
-    def test_questionnaire_required_and_private(self):
-        employee=self.login();admin=self.login('admin')
-        with app.db() as c:
-            c.execute("UPDATE attempts SET questionnaire='{}'")
-            c.execute('DELETE FROM questionnaires')
-        for payload in ({}, {'questionnaire':{}}, {'questionnaire':{'birth_date':'1990-01-01'}}):
-            self.assertEqual(self.request('/api/start',payload,employee,survey=False)[0],400)
-        self.assertIsNone(self.request('/api/current',session=employee)[1])
-        status,a,_=self.request('/api/start',{},employee)
-        self.assertEqual(status,200)
-        aid=a['id']
-        self.assertNotIn('questionnaire',a)
-        self.assertEqual(self.request('/api/admin/attempt/'+aid,session=employee)[0],403)
-        detail=self.request('/api/admin/attempt/'+aid,session=admin)[1]
-        self.assertEqual(len(detail['questionnaire']),len(app.QUESTIONNAIRE_FIELDS)+1)
-        self.assertEqual(detail['questionnaire']['employee'],'Иванов Иван Иванович')
-        self.assertEqual(detail['questionnaire']['position'],'Тест анкеты')
-        self.assertNotIn('questionnaire',json.dumps(self.request('/api/current',session=employee)[1]))
-        self.assertNotIn('questionnaire',json.dumps(self.request('/api/admin/attempts',session=admin)[1]))
-        self.assertEqual(self.request('/api/start',{},employee,survey=False)[1]['id'],aid)
-
-    def test_questionnaire_reuse_and_calendar_expiry(self):
-        from datetime import date
-        employee=self.login()
-        self.request('/api/start',{},employee)
-        with app.db() as c:
-            c.execute('UPDATE attempts SET finished=started WHERE session=?',(employee['cookie'].split('=',1)[1],))
-        other=self.login()
-        self.assertFalse(self.request('/api/questionnaire-status',session=other)[1]['required'])
-        status,a,_=self.request('/api/start',{'attraction':'laguna'},other,survey=False)
-        self.assertEqual(status,200)
-        with app.db() as c:
-            q=app.recent_questionnaire(c,'  ИВАНОВ   Иван Иванович ')
-            self.assertIsNotNone(q)
-            original=q['filled_date']
-            q['filled_date']='2024-02-29'
-            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
-            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович',date(2025,2,28)))
-            self.assertIsNone(app.recent_questionnaire(c,'Иванов Иван Иванович',date(2025,3,1)))
-            self.assertIsNone(app.recent_questionnaire(c,'Другой Сотрудник',date(2025,2,28)))
-            q['filled_date']=original
-            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(q),))
-
-    def test_revised_fields_and_legacy_requires_consent(self):
-        keys={k for k,_,_ in app.QUESTIONNAIRE_FIELDS}
-        self.assertTrue({'registration','passport','phone','pc','strengths','shortcomings','vacancy','weaknesses'}.isdisjoint(keys))
-        self.assertNotIn('habits',keys)
-        self.assertFalse(any(k.startswith('parent_') for k in keys))
-        employee=self.login()
-        a=self.request('/api/start',{},employee)[1]
-        with app.db() as c:
-            legacy={k:'Тест' for k in app.LEGACY_QUESTIONNAIRE_KEYS}
-            legacy['filled_date']=app.recent_questionnaire(c,'Иванов Иван Иванович')['filled_date']
-            c.execute('DELETE FROM questionnaires')
-            c.execute('UPDATE attempts SET questionnaire=?',(json.dumps(legacy),))
-            self.assertIsNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
-
-    def test_questionnaire_saved_before_test(self):
-        employee=self.login()
-        data={k:('1990-01-01' if k=='birth_date' else 'Тест') for k,_,_ in app.QUESTIONNAIRE_FIELDS}
-        data.update(personal_data_consent=True,consent_version=app.CONSENT_VERSION)
-        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':{}},employee)[0],400)
-        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee,csrf=False)[0],403)
-        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':data},employee)[0],200)
-        with app.db() as c:
-            c.execute("UPDATE attempts SET questionnaire='{}'")
-            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
-        other=self.login()
-        self.assertFalse(self.request('/api/questionnaire-status',session=other)[1]['required'])
-        self.assertEqual(self.request('/api/start',{},other,survey=False)[0],200)
-        with app.db() as c:c.execute('DELETE FROM questionnaires')
-
-
-    def test_consent_required_versioned_and_optional_description(self):
-        import time
-        employee=self.login()
-        data={k:('1990-01-01' if k=='birth_date' else 'Тест') for k,_,_ in app.QUESTIONNAIRE_FIELDS if k!='additional_info'}
-        for flag in (None,False,'true',1):
-            value=dict(data,personal_data_consent=flag,consent_version=app.CONSENT_VERSION)
-            self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],400)
-        value=dict(data,personal_data_consent=True,consent_version='stale')
-        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],400)
-        value['consent_version']=app.CONSENT_VERSION
-        before=int(time.time())
-        self.assertEqual(self.request('/api/questionnaire',{'questionnaire':value},employee)[0],200)
-        with app.db() as c:
-            saved=json.loads(c.execute('SELECT questionnaire FROM questionnaires WHERE employee=?',('иванов иван иванович',)).fetchone()['questionnaire'])
-            self.assertIsNotNone(app.recent_questionnaire(c,'Иванов Иван Иванович'))
-            self.assertEqual(saved['additional_info'],'')
-            self.assertEqual(saved['personal_data_consent']['version'],app.CONSENT_VERSION)
-            self.assertTrue(before<=saved['personal_data_consent']['accepted_at']<=int(time.time()))
 
     def test_consent_template_and_download(self):
         import io,zipfile
@@ -138,7 +66,7 @@ class TestingSite(unittest.TestCase):
         self.assertIn('ИИ-агентов',template['text'])
         self.assertEqual(template['version'],app.CONSENT_VERSION)
         self.assertEqual(self.request('/api/consent-document',{'questionnaire':{}},employee,csrf=False)[0],403)
-        self.assertEqual(self.request('/api/consent-document',{'questionnaire':{'birth_date':'wrong'}},employee)[0],400)
+        # Saved registration data takes precedence over client-supplied fields.
         c=http.client.HTTPConnection('127.0.0.1',self.port)
         c.request('POST','/api/consent-document',json.dumps({'questionnaire':{'employee':'Подмена ФИО','birth_date':'1990-01-02'}}),{'Content-Type':'application/json','Cookie':employee['cookie'],'X-CSRF-Token':employee['csrf']})
         response=c.getresponse();raw=response.read()
@@ -150,12 +78,12 @@ class TestingSite(unittest.TestCase):
             root=ET.fromstring(z.read('word/document.xml'))
         text=''.join(root.itertext())
         self.assertIn('Иванов Иван Иванович',text)
-        self.assertIn('02.01.1990',text)
+        self.assertIn('01.01.1990',text)
         self.assertNotIn('Подмена ФИО',text)
         self.assertIn('ИИ-агентов',text)
 
     def test_full_flow_security_and_review(self):
-        employee=self.login();other=self.login();admin=self.login('admin')
+        employee=self.login();_,other_data,other_cookie=self.employee_login('Петров Пётр Петрович');other=dict(cookie=other_cookie.split(';')[0],csrf=other_data['csrf']);admin=self.login('admin')
         self.assertEqual(self.request('/api/admin/attempts',session=employee)[0],403)
         self.assertEqual(self.request('/api/start',dict(employee='Тест 001'),employee,csrf=False)[0],403)
         self.assertEqual(self.request('/api/start',dict(employee='Тест'),employee,extra={'Origin':'https://evil.example'})[0],403)
@@ -191,22 +119,8 @@ class TestingSite(unittest.TestCase):
         self.assertEqual(data['pass_percent'],80)
         self.assertEqual(data['overall']['completed'],data['overall']['passed']+data['overall']['failed']+data['overall']['pending'])
 
-    def test_cleaner_full_test_and_access(self):
-        status,data,cookie=self.request('/api/login',dict(role='employee',employee='Уборщик тест',position='cleaner'))
-        self.assertEqual(status,200);session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-        self.assertEqual(self.request('/api/start',dict(attraction='mill'),session)[0],400)
-        status,a,_=self.request('/api/start',dict(attraction='cleaner-basics'),session)
-        self.assertEqual(status,200);self.assertEqual(a['total'],15);self.assertTrue(1799<=a['remaining']<=1800)
-        questions={q['id']:q for q in app.CLEANER['questions']}
-        self.assertEqual(len(questions),23)
-        self.assertGreater(len({q['answer'] for q in questions.values()}),1)
-        for i in range(15):
-            q=a['question'];self.assertNotIn('answer',q)
-            status,a,_=self.request('/api/answer',dict(attempt=a['id'],question=q['id'],answer=questions[q['id']]['answer']),session)
-            self.assertEqual(status,200)
-        self.assertEqual((a['correct'],a['pending'],a['total']),(15,0,15))
-        admin=self.login('admin');data=self.request('/api/admin/analytics',session=admin)[1]
-        service=next(s for s in data['services'] if s['id']=='cleaner');self.assertGreaterEqual(service['passed'],1)
+    def test_cleaner_removed_from_attestation(self):
+        modules=self.request('/api/modules')[1];self.assertNotIn('cleaner-basics',[m['id'] for m in modules])
         self.assertEqual(self.request('/api/start',dict(attraction='cleaner-basics'),self.login())[0],400)
 
     def test_delete_result_security_and_consistency(self):
@@ -273,7 +187,7 @@ class TestingSite(unittest.TestCase):
             self.assertIn(3,ids)
         employee=self.login()
         status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-        self.assertEqual(len(modules),8);self.assertNotIn('answer',str(modules))
+        self.assertEqual(len(modules),7);self.assertNotIn('answer',str(modules))
         self.assertEqual(self.request('/api/start',dict(employee='Тест',attraction='wrong'),employee)[0],400)
         status,current,_=self.request('/api/start',dict(employee='Горки тест',attraction='russian-coaster'),employee)
         self.assertEqual(status,200);self.assertEqual(current['attraction_name'],'Русские горки')
@@ -329,21 +243,13 @@ class TestingSite(unittest.TestCase):
 
 
 
-    def test_passwordless_positions_and_admin_password(self):
-        self.assertEqual(self.request('/api/login',dict(role='admin'))[0],403)
-        self.assertEqual(self.request('/api/login',dict(role='employee',employee=' ',position='operator'))[0],400)
-        self.assertEqual(self.request('/api/login',dict(role='employee',employee='Иванов Иван',position='admin'))[0],400)
+    def test_registered_positions_and_admin_access(self):
+        self.assertEqual(self.request('/api/login',dict(role='employee',employee='Иванов Иван',position='operator'))[0],400)
         for position in ('operator','mechanic','electrician'):
-            status,data,cookie=self.request('/api/login',dict(role='employee',employee='Иванов Иван Иванович',position=position))
-            self.assertEqual(status,200);self.assertEqual(data['position'],position)
+            status,data,cookie=self.employee_login(position=position);self.assertEqual(status,200)
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
             self.assertEqual(self.request('/api/admin/attempts',session=session)[0],403)
-            status,current,_=self.request('/api/start',dict(employee='Подмена',position='operator'),session)
-            self.assertEqual(status,200)
-            self.assertEqual(current['position'],position)
-            if position=='operator':
-                self.assertEqual(current['employee'],'Иванов Иван Иванович')
-                self.assertEqual(current['position'],'operator')
+            status,current,_=self.request('/api/start',{},session);self.assertEqual(status,200);self.assertEqual(current['position'],position)
 
     def test_technical_banks_authorization_scoring_and_review(self):
         admin=self.login('admin')
@@ -356,9 +262,8 @@ class TestingSite(unittest.TestCase):
                 self.assertEqual(len(set(ids)),15)
                 self.assertEqual(sum(bool(questions[i]['options']) for i in ids),13)
                 self.assertTrue(all(i.startswith(prefix) for i in ids))
-            status,data,cookie=self.request('/api/login',dict(role='employee',employee='Технический тест',position=position))
+            status,data,cookie=self.employee_login('Технический тест',position)
             session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-            self.assertEqual(self.request('/api/start',dict(attraction='unknown-attraction',position='operator'),session)[0],400)
             status,current,_=self.request('/api/start',dict(attraction='seventh-heaven'),session)
             self.assertEqual(status,200);self.assertEqual(current['version'],bank['version'])
             self.assertTrue(599<=current['remaining']<=600)

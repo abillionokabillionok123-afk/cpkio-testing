@@ -8,7 +8,7 @@ class CoasterTests(TestingSite):
   for role,count in [('mechanic',26),('electrician',30)]:
    bank=app.bank_for('russian-coaster',role);qs={q['id']:q for q in bank['questions']}
    self.assertEqual(len(qs),count);self.assertFalse(deleted.intersection(qs))
-   status,data,cookie=self.request('/api/login',dict(role='employee',employee='Проверка банка',position=role))
+   status,data,cookie=self.employee_login('Проверка банка',role)
    session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
    status,current,_=self.request('/api/start',dict(attraction='russian-coaster'),session)
    self.assertEqual(status,200);self.assertTrue(599 <= current['remaining'] <= 600)
