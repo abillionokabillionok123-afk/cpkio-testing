@@ -2,7 +2,7 @@
 import time
 from datetime import date,datetime,timezone,timedelta
 from consent import CONSENT_VERSION
-DEPARTMENTS=['Служба эксплуатации','Служба энергетики','Служба сервиса','Служба кассиров','Служба корпоративного развития']
+DEPARTMENTS=['Дирекция','Служба эксплуатации','Служба энергетики','Служба сервиса','Служба кассиров','Служба корпоративного развития']
 EDUCATION=['Среднее','Среднее специальное','Высшее']
 QUESTIONNAIRE_FIELDS=[
  ('surname','Фамилия','text'),('givenName','Имя','text'),('patronymic','Отчество','text'),
