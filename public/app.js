@@ -311,6 +311,7 @@ async function organizationalDocuments(){
 }
 async function routeMainModule(){
  auth=await api('/api/me');
+ if(!auth.user&&location.pathname!=='/admin')auth=await api('/api/guest',{});
  if(auth.user){await verifyNotificationEmail();await refreshNotificationBell();}
  if(auth.user&&auth.role==='employee'&&!auth.user.questionnaireComplete)return accountCompleteQuestionnaire(routeMainModule);
  if(location.hash==='#account')return personalCabinet();
@@ -335,3 +336,4 @@ window.addEventListener('focus',()=>{if(auth.user)action(refreshNotificationBell
 document.getElementById('notification-bell')?.addEventListener('click',()=>action(openNotifications));
 if(typeof setInterval==='function')setInterval(()=>{if(auth.user)action(refreshNotificationBell);},60000);
 action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');await routeMainModule();});
+

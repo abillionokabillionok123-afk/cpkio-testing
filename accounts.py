@@ -63,7 +63,7 @@ class AccountMixin:
  def account_view(self,s):
   if not s:return dict(role=None)
   with self.account_db() as c:complete=c.execute('SELECT 1 FROM account_questionnaires WHERE user_id=?',(s['user_id'],)).fetchone() is not None
-  return dict(role=s['role'],csrf=s['csrf'],employee=s['employee'],position=s['position'],user=dict(id=s['user_id'],username=s['username'],name=s['employee'],role=s['role'],active=True,profile=json.loads(s['profile']),questionnaireComplete=complete))
+  return dict(role=s['role'],csrf=s['csrf'],employee=s['employee'],position=s['position'],user=dict(id=s['user_id'],username=s['username'],name=s['employee'],role=s['role'],active=True,profile=json.loads(s['profile']),questionnaireComplete=complete or bool(json.loads(s['profile']).get('guest'))))
  def account_get(self,path):
   if path=='/api/registration-consent.docx':self.send(TEMPLATE,content_type=MIME,download='personal-data-consent-template.docx');return True
   if path=='/api/account-config':self.send(dict(departments=DEPARTMENTS,education=EDUCATION,passwordMinLength=12,fields=[dict(key=k,label=l,type=t,required=k not in ('additional_education','professional_advantages')) for k,l,t in QUESTIONNAIRE_FIELDS],consent=dict(version=CONSENT_VERSION,text=template_text())));return True
@@ -99,6 +99,17 @@ class AccountMixin:
    self.send(dict(user=public_user(target),events=[dict(r) for r in events],attempts=[self.account_attempt(r) for r in rows]));return True
   return False
  def account_post(self,path,p):
+  if path=='/api/guest':
+   existing=self.account_session()
+   if existing:self.send(self.account_view(existing));return True
+   now=int(time.time());raw=secrets.token_urlsafe(32);token=hashlib.sha256(raw.encode()).hexdigest();csrf=secrets.token_urlsafe(24)
+   profile=dict(guest=True,dept='Гостевой доступ',position='Посетитель',createdAt=now)
+   with self.account_db() as c:
+    cur=c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',('guest-'+secrets.token_hex(16),'Гость','employee',password_hash(secrets.token_urlsafe(32)),json.dumps(profile,ensure_ascii=False)));uid=cur.lastrowid
+    c.execute('INSERT INTO sessions(token,role,expires,csrf,employee,position,user_id) VALUES(?,?,?,?,?,?,?)',(token,'employee',now+43200,csrf,'Гость','operator',uid))
+   session=dict(token=token,role='employee',csrf=csrf,employee='Гость',position='operator',user_id=uid,username='guest',profile=json.dumps(profile))
+   secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
+   self.send(self.account_view(session),cookie=f'session={raw}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}');return True
   if path=='/api/registration-consent.docx':
    self.send(build_document(p.get('employee'),{}),content_type=MIME,download='personal-data-consent.docx');return True
   if path=='/api/register':
@@ -195,4 +206,5 @@ class AccountMixin:
   if path in ('/api/account/profile','/api/account/test-position'):self.send(self.account_view(self.account_session()))
   else:self.send({'ok':True})
   return True
+
 

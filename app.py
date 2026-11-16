@@ -313,7 +313,9 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
         if self.account_get(path):return
         if self.messaging_get(path):return
         if path=='/api/learning-leaderboard':
-            self.require();return self.send(self.learning_leaderboard())
+            session=self.require()
+            if json.loads(session['profile']).get('guest'):return self.send(dict(rows=[],departments=[]))
+            return self.send(self.learning_leaderboard())
         if path in ('/api/admin/attestation-register','/api/admin/attestation-register.csv'):
             self.require(admin=True);report=self.attestation_register()
             if not path.endswith('.csv'):return self.send(report)
@@ -368,7 +370,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             return self.send(self.account_view(self.session()))
         if path=='/api/questionnaire-status':
             s=self.require()
-            with db() as c:required=recent_questionnaire(c,s['employee'],user_id=s['user_id']) is None
+            with db() as c:required=not json.loads(s['profile']).get('guest') and recent_questionnaire(c,s['employee'],user_id=s['user_id']) is None
             return self.send({'required':required})
         if path=='/api/consent-template':
             self.require()
@@ -489,6 +491,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 existing=c.execute('SELECT * FROM attempts WHERE user_id=? AND finished IS NULL',(s['user_id'],)).fetchone()
                 if existing:return self.send(self.attempt_view(existing))
                 questionnaire=recent_questionnaire(c,s['employee'],user_id=s['user_id'])
+                if questionnaire is None and json.loads(s['profile']).get('guest'):questionnaire={}
                 if questionnaire is None:raise ValueError('Заполните анкету при регистрации в личном кабинете')
                 technical=s['position'] in ('mechanic','electrician');cycle=None
                 if technical:
@@ -563,6 +566,7 @@ if __name__=='__main__':
     initialize()
     start_mail_worker(db)
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
 
 
 
