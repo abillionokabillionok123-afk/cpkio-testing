@@ -345,3 +345,5 @@ body.module-hub-background>header .manager-icon-button:hover{background:rgba(255
 .training-audience-grid>.training-documentation-tile>strong{flex:1;font-size:23px}
 .training-audience-grid>.training-documentation-tile>.training-topic-arrow{align-self:center}
 @media(max-width:800px){.training-audience-grid{grid-template-columns:1fr;padding:20px;gap:16px}.training-audience-grid>.training-audience-tile{min-height:210px;padding:24px;gap:18px}.training-audience-grid>.training-documentation-tile{min-height:170px;gap:16px}.training-audience-grid>.training-documentation-tile>strong{font-size:20px}.training-audience-icon{width:56px;height:56px;flex-basis:56px}.training-audience-icon svg{width:32px;height:32px}}
+
+@media(min-width:1100px){.welcome-selection .welcome-message .welcome-greeting{max-width:none}.welcome-selection .welcome-message .welcome-greeting .welcome-test-rules{white-space:nowrap;font-size:clamp(14px,1.2vw,16px)}}
