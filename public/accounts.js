@@ -35,7 +35,7 @@ async function registrationQuestionnaireFields(f,values={}){
  for(const field of accountConfig.fields){const key=field.key,block=el('div',undefined,'registration-field'),label=el('label',field.label+(field.required?' *':''));let i;
   if(field.type==='select'){i=el('select');const empty=el('option','Выберите из списка');empty.value='';i.append(empty);for(const value of field.key==='dept'?accountConfig.departments:accountConfig.education){const option=el('option',value);option.value=value;i.append(option);}}
   else{i=el(field.type==='textarea'?'textarea':'input');if(field.type!=='textarea')i.type=field.type;else i.rows=3;i.maxLength=field.type==='textarea'?4000:200;}
-  i.id='registration-'+key;i.name=key;i.required=field.required;i.value=values[key]||'';if(key==='birth_date'){i.min='1900-01-01';i.max=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Volgograd'}).format(new Date());}label.htmlFor=i.id;block.append(label,i);f.append(block);controls[key]=i;
+  i.id='registration-'+key;i.name=key;i.required=field.required;i.value=values[key]||'';if(key==='address'){i.autocomplete='off';}if(key==='birth_date'){i.min='1900-01-01';i.max=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Volgograd'}).format(new Date());}label.htmlFor=i.id;block.append(label,i);f.append(block);controls[key]=i;
  }
  return controls;
 }
