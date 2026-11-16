@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 from unittest.mock import patch
-from database import connection,postgres_sql,PostgresConnection,Row,statements
+from database import connection,postgres_sql,PostgresConnection,Row,statements,row_factory
 
 class Cursor:
  def __init__(self,rows=(),rowcount=1):self.rows=list(rows);self.rowcount=rowcount
@@ -13,6 +13,9 @@ class Driver:
  def execute(self,sql,params=None,**kw):self.calls.append((sql,params));return Cursor(self.rows)
 
 class DatabaseTests(unittest.TestCase):
+ def test_command_without_result_columns(self):
+  class Command:description=None
+  self.assertEqual(row_factory(Command())(()),{})
  def test_parameters_and_quoted_literals(self):
   self.assertEqual(postgres_sql("SELECT '?' AS mark, 'it''s 20%' AS label WHERE id=?"),"SELECT '?' AS mark, 'it''s 20%%' AS label WHERE id=%s")
  def test_conflict_ignore_and_counter(self):
