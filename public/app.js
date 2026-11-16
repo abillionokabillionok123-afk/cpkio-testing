@@ -205,8 +205,7 @@ function qualificationLawReminder(){
 async function qualificationModule(){
  const review=await api('/api/qualification-requirements');
  title('Требования к квалификации обслуживающего персонала аттракциона');
- const content=qualificationLawReminder();
- const layout=el('div',undefined,'qualification-layout'),attractions=el('section',undefined,'card qualification-attractions');
+ const layout=el('div',undefined,'qualification-layout qualification-without-law'),attractions=el('section',undefined,'card qualification-attractions');
  attractions.append(el('h2','Информация по аттракционам'));
  const label=el('label','Выберите аттракцион');label.htmlFor='qualification-attraction';
  const select=el('select');select.id=label.htmlFor;
@@ -246,7 +245,7 @@ async function qualificationModule(){
  unmatched.append(el('summary','Документы, требующие сопоставления с перечнем ('+unassigned.length+')'));
  for(const record of unassigned){const section=el('section',undefined,'qualification-unmatched-item');section.append(el('h3',record.source),el('p',record.note,'qualification-review-note'));if(record.common.length)section.append(el('h4','Найдено в документе'),entryList(record.common));for(const [role,title]of roles)if(record.roles[role].length)section.append(el('h4',title),entryList(record.roles[role]));section.append(evidenceBlock(record));unmatched.append(section);}
  select.onchange=showAttraction;showAttraction();
- attractions.append(label,select,example,unmatched);layout.append(content,attractions);
+ attractions.append(label,select,example,unmatched);layout.append(attractions);
  app.append(button('← Организационные документы',()=>{location.hash='organizational-documents';},'quiet'),layout);
 }
 async function trainingTopicModule(id,openAttraction=null,audience='technical',selectedAttraction=null){
@@ -303,12 +302,12 @@ function organizationalUploadForm(scope,back,replacing=null){
  form.onsubmit=e=>{e.preventDefault();action(async()=>{const selected=file.files[0];if(!selected||!selected.size||selected.size>20*1024*1024)throw Error('Выберите файл размером до 20 МБ');const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(selected);});await api(replacing?'/api/admin/training-materials/replace':'/api/admin/training-materials/upload',{...scope,...(replacing?{id:replacing.id}:{}),filename:selected.name,title:titleInput.value,data:encoded});await back();},submit);};return form;
 }
 async function organizationalDocuments(){
- if(!auth.user)return accountLogin('organizational');title('Организационные документы');app.append(button('← На главную',()=>{location.hash='';},'quiet'));const qualifications=button('Квалификационные требования →',()=>{location.hash='organizational-documents/qualification';},'training-topic-button');const files=(await api('/api/training-materials')).filter(m=>m.topic==='organizational');const card=el('section',undefined,'card account-results');card.append(el('h2','Документы по обучению и тестированию'));
+ if(!auth.user)return accountLogin('organizational');title('Организационные документы');app.append(button('← На главную',()=>{location.hash='';},'quiet'));const qualifications=button('Квалификационные требования →',()=>{location.hash='organizational-documents/qualification';},'training-topic-button');const files=(await api('/api/training-materials')).filter(m=>m.topic==='organizational');const card=el('section',undefined,'card account-results');card.id='organizational-training-documents';card.hidden=true;const documents=button('Документы по обучению и тестированию →',()=>{card.hidden=!card.hidden;documents.setAttribute('aria-expanded',String(!card.hidden));},'training-topic-button');documents.setAttribute('aria-expanded','false');documents.setAttribute('aria-controls',card.id);
  if(auth.role==='admin'){const form=organizationalUploadForm({topic:'organizational',attraction:'organization',audience:'general'},organizationalDocuments);card.append(button('Загрузить новый документ',()=>{form.hidden=!form.hidden;},'quiet'),form);}
  if(!files.length)card.append(el('p','Документы пока не загружены.','muted'));
  for(const doc of files){const item=el('article',undefined,'training-material-file'),link=el('a','Скачать документ','button quiet');link.href='/api/training-materials/'+doc.id;link.download=doc.filename;item.append(el('h3',doc.title),el('p',doc.filename,'fine'),link);
   if(auth.role==='admin'){const replace=organizationalUploadForm({},organizationalDocuments,doc),confirmation=el('div');confirmation.hidden=true;confirmation.append(el('p','Удалить документ «'+doc.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:doc.id,confirmation:doc.id});await organizationalDocuments();},'quiet danger-text'),button('Отмена',()=>{confirmation.hidden=true;},'quiet'));item.append(button('Заменить документ',()=>{replace.hidden=!replace.hidden;},'quiet'),replace,button('Удалить документ',()=>{confirmation.hidden=false;},'quiet danger-text'),confirmation);}card.append(item);
- }const right=el('section',undefined,'organizational-documents-content');right.append(qualifications,card);const layout=el('div',undefined,'qualification-layout');layout.append(qualificationLawReminder(),right);app.append(layout);
+ }const right=el('section',undefined,'organizational-documents-content');right.append(qualifications,documents,card);const layout=el('div',undefined,'qualification-layout');layout.append(qualificationLawReminder(),right);app.append(layout);
 }
 async function routeMainModule(){
  auth=await api('/api/me');

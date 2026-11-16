@@ -331,3 +331,5 @@ body.module-hub-background>header .manager-icon-button:hover{background:rgba(255
 .learning-leaderboard{margin-top:32px;text-align:left;color:#173344}.learning-leaderboard h2{color:#07553d}.learning-leaderboard h3{margin-top:26px}.learning-leaderboard label{color:#173344}.learning-leaderboard table{min-width:650px}.learning-leaderboard select{max-width:360px}
 
 .organizational-documents-content{min-width:0}.organizational-documents-content>.training-topic-button{margin-bottom:20px}.organizational-documents-content>.account-results{margin-top:0}
+
+.qualification-layout.qualification-without-law{grid-template-columns:minmax(0,1fr)}
