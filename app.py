@@ -102,19 +102,14 @@ def recent_questionnaire(c, employee, today=None, user_id=None):
         except (ValueError,TypeError,KeyError):continue
     return latest
 
-@contextmanager
 def db():
-    conn = sqlite3.connect(DB_PATH, timeout=20)
-    conn.row_factory = sqlite3.Row
-    try:
-        with conn:
-            yield conn
-    finally:
-        conn.close()
+    from database import connection
+    return connection(DB_PATH)
 
 def initialize():
-    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    if not os.environ.get('DATABASE_URL'):Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     with db() as c:
+        if os.environ.get('DATABASE_URL'):c.execute('BEGIN IMMEDIATE')
         c.executescript('''
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, role TEXT, expires INTEGER, csrf TEXT);
@@ -327,7 +322,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             return self.send(('\ufeff'+out.getvalue()).encode(),content_type='text/csv; charset=utf-8',download='attestation-register.csv')
         if path=='/health':
             with db() as c: c.execute('SELECT 1').fetchone()
-            return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES)})
+            return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES),'storage':'postgresql' if os.environ.get('DATABASE_URL') else 'sqlite'})
         if path=='/api/modules':
             return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=30 if k=='cashier-basics' else 20 if k=='laguna' else 15,price_questions=len(PRICE_QUESTIONS) if k=='cashier-basics' else 0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics'])
         if path in QUESTION_IMAGES:
