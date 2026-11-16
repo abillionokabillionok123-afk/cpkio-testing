@@ -3,7 +3,7 @@ import hashlib,hmac,json,os,re,secrets,time,unicodedata
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 from questionnaire import DEPARTMENTS, EDUCATION, QUESTIONNAIRE_FIELDS, validate_questionnaire
-from consent import CONSENT_VERSION, template_text
+from consent import CONSENT_VERSION, template_text, TEMPLATE, MIME
 POSITIONS={'operator','mechanic','electrician','cashier'}
 def normalize(value):return ' '.join(unicodedata.normalize('NFKC',value).split()).casefold()
 def password_hash(value):
@@ -58,6 +58,7 @@ class AccountMixin:
   with self.account_db() as c:complete=c.execute('SELECT 1 FROM account_questionnaires WHERE user_id=?',(s['user_id'],)).fetchone() is not None
   return dict(role=s['role'],csrf=s['csrf'],employee=s['employee'],position=s['position'],user=dict(id=s['user_id'],username=s['username'],name=s['employee'],role=s['role'],active=True,profile=json.loads(s['profile']),questionnaireComplete=complete))
  def account_get(self,path):
+  if path=='/api/registration-consent.docx':self.send(TEMPLATE,content_type=MIME,download='personal-data-consent-template.docx');return True
   if path=='/api/account-config':self.send(dict(departments=DEPARTMENTS,education=EDUCATION,passwordMinLength=12,fields=[dict(key=k,label=l,type=t,required=k!='additional_education') for k,l,t in QUESTIONNAIRE_FIELDS],consent=dict(version=CONSENT_VERSION,text=template_text())));return True
   if path in ('/api/account/documentation-studies','/api/admin/documentation-studies'):
    session=self.require(admin=path.startswith('/api/admin/'))
