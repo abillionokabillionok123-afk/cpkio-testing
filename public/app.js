@@ -311,7 +311,6 @@ async function organizationalDocuments(){
 }
 async function routeMainModule(){
  auth=await api('/api/me');
- if(!auth.user&&location.pathname!=='/admin')auth=await api('/api/guest',{});
  if(auth.user){await verifyNotificationEmail();await refreshNotificationBell();}
  if(auth.user&&auth.role==='employee'&&!auth.user.questionnaireComplete)return accountCompleteQuestionnaire(routeMainModule);
  if(location.hash==='#account')return personalCabinet();
