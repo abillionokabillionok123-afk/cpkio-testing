@@ -183,16 +183,52 @@ async function mainModules(){
 }
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
+function trainingAudienceIcon(kind){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
+ const paths={
+  technical:['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-7 7a2.1 2.1 0 0 1-3-3l7-7a6 6 0 0 1 7.9-7.9Z'],
+  operators:['M6 3v4M6 11v10M12 3v10M12 17v4M18 3v4M18 11v10','M3 7h6v4H3zM9 13h6v4H9zM15 7h6v4h-6z'],
+  cashiers:['M5 3h14v7H5zM4 13h16v8H4z','M8 6h8M8 17h1M12 17h1M16 17h1'],
+  documentation:['M4 3h11l5 5v13H4z','M14 3v6h6M8 13h8M8 17h6']
+ };
+ for(const d of paths[kind]||paths.documentation){const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',d);svg.append(path);}
+ return svg;
+}
 function trainingModule(audience=null){
  if(!auth.user)return accountLogin('training');
+ if(audience==='cashiers')return cashierTrainingDocuments();
  const selected=trainingAudiences.find(([key])=>key===audience);
  title(selected?selected[1]:'Обучение','Учебные материалы');
- const list=el('section',undefined,'card training-topic-list');
+ const list=el('section',undefined,'card training-topic-list'+(selected?'':' training-audience-grid'));
  for(const [i,[id,name]]of (selected?trainingTopics:[...trainingAudiences,['documentation','Эксплуатационная документация по аттракционам']]).entries()){
-  const item=button('',()=>{location.hash='training/'+(selected?audience+'/':'')+id;},'training-topic-button');item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'),el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
+  const item=button('',()=>{location.hash='training/'+(selected?audience+'/':'')+id;},'training-topic-button'+(selected?'':' training-audience-tile'+(id==='documentation'?' training-documentation-tile':'')));
+  if(selected)item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'));
+  else{const icon=el('span',undefined,'training-audience-icon');icon.append(trainingAudienceIcon(id));item.append(icon);}
+  item.append(el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
  }
  app.append(button(selected?'← К подразделам обучения':'← На главную',()=>{location.hash=selected?'training':'';},'quiet'),list);
 }
+
+async function cashierTrainingDocuments(){
+ if(!auth.user)return accountLogin('training');
+ title('Материалы по обучению кассиров','Учебные документы');
+ app.append(button('← К подразделам обучения',()=>{location.hash='training';},'quiet'));
+ const files=(await api('/api/training-materials')).filter(m=>m.audience==='cashiers');
+ const card=el('section',undefined,'card account-results');
+ if(auth.role==='admin'){
+  const form=organizationalUploadForm({topic:'cashier-training',attraction:'cashiers',audience:'cashiers'},cashierTrainingDocuments);
+  form.hidden=false;card.append(el('h2','Загрузить документ'),form);
+ }
+ if(!files.length)card.append(el('p','Документы пока не загружены.','muted'));
+ for(const doc of files){
+  const item=el('article',undefined,'training-material-file'),link=el('a','Скачать документ','button quiet');
+  link.href='/api/training-materials/'+doc.id;link.download=doc.filename;
+  item.append(el('h3',doc.title),el('p',doc.filename,'fine'),link);card.append(item);
+ }
+ app.append(card);
+}
+
 function qualificationLawReminder(){
  const content=el('section',undefined,'card qualification-content');
  content.append(el('h2','Правовая основа'),el('p',"Федеральный закон от 02.11.2026 № 343-ФЗ «Об аттракционах»",'qualification-source'),el('h3',"Статья 17. Организация обучения и организация аттестации обслуживающего персонала аттракциона"));
@@ -247,6 +283,7 @@ async function qualificationModule(){
 }
 async function trainingTopicModule(id,openAttraction=null,audience='technical',selectedAttraction=null){
  if(!auth.user)return accountLogin('training');
+ if(audience==='cashiers')return cashierTrainingDocuments();
  const documentation=id==='documentation';
  if(!documentation&&!trainingAudiences.some(([key])=>key===audience))return trainingModule();
  const topic=documentation?['documentation','Эксплуатационная документация по аттракционам']:trainingTopics.find(([key])=>key===id);if(!topic)return trainingModule();

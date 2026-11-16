@@ -68,7 +68,7 @@ def bank_for(attraction, position):
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
 
 DB_PATH = os.environ.get('DB_PATH', '/data/cpkio.sqlite3')
-TRAINING_TOPICS = {"safe-operation", "emergencies", "accessibility", "documentation", "organizational"}
+TRAINING_TOPICS = {"safe-operation", "emergencies", "accessibility", "documentation", "organizational", "cashier-training"}
 TRAINING_ATTRACTIONS = {'attraction-017', 'drop-tower', 'attraction-003', 'attraction-030', 'attraction-011', 'attraction-004', 'attraction-029', 'attraction-022', 'attraction-007', 'attraction-013', 'attraction-009', 'attraction-019', 'attraction-028', 'attraction-001', 'attraction-025', 'attraction-026', 'attraction-027', 'attraction-021', 'attraction-012', 'attraction-002', 'attraction-010', 'attraction-014', 'attraction-033', 'attraction-032', 'attraction-020', 'attraction-005', 'attraction-024', 'attraction-031', 'attraction-018', 'attraction-023', 'attraction-006', 'attraction-016', 'attraction-015'}
 TRAINING_MAX_BYTES = 20 * 1024 * 1024
 TRAINING_EXTENSIONS = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt"}
@@ -441,7 +441,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 if not old:raise ValueError('Документ уже изменён или удалён')
                 p={**p,'topic':old['topic'],'attraction':old['attraction'],'audience':old['audience']}
             topic=p.get('topic');attraction=p.get('attraction');filename=p.get('filename');title=p.get('title','');encoded=p.get('data')
-            if topic not in TRAINING_TOPICS or not (attraction in TRAINING_ATTRACTIONS if topic!='organizational' else attraction=='organization'):raise ValueError('Выберите направление и аттракцион')
+            if topic not in TRAINING_TOPICS or not (attraction=='cashiers' if topic=='cashier-training' else attraction=='organization' if topic=='organizational' else attraction in TRAINING_ATTRACTIONS):raise ValueError('Выберите направление и аттракцион')
             if not isinstance(filename,str) or not filename.strip() or len(filename)>200 or any(ord(ch)<32 for ch in filename) or '/' in filename or chr(92) in filename:raise ValueError('Некорректное имя файла')
             if Path(filename).suffix.lower() not in TRAINING_EXTENSIONS:raise ValueError('Поддерживаются PDF, Word, PowerPoint, Excel, JPG, PNG и TXT')
             if not isinstance(title,str) or len(title)>200:raise ValueError('Название материала — до 200 символов')
@@ -450,7 +450,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             except (ValueError,TypeError):raise ValueError('Не удалось прочитать файл')
             if not raw or len(raw)>TRAINING_MAX_BYTES:raise ValueError('Размер файла: от 1 байта до 20 МБ')
             audience=p.get('audience','general')
-            if audience not in ('general','technical','operators','cashiers'):raise ValueError('Выберите подраздел обучения')
+            if audience not in ('general','technical','operators','cashiers') or (topic=='cashier-training' and audience!='cashiers'):raise ValueError('Выберите подраздел обучения')
             key=secrets.token_hex(16)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
