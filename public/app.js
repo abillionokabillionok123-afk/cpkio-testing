@@ -60,7 +60,7 @@ function login(selectedPosition){
  const format=el('p');format.append('Оценка проводится в форме тестирования — теста из ',el('strong','15–20 вопросов'),'.');
  const rules=el('p',undefined,'welcome-test-rules');rules.append('Для успешного прохождения теста отводится ',el('strong','ограниченное количество времени'),', допускается сделать ',el('strong','две ошибки'),'.');
  greeting.append(greetingTitle,el('p','Настоящий модуль предназначен для оценки знаний по направлениям, соответствующим Вашей должности.'),format,rules,el('p','Будьте внимательны!','welcome-attention'),el('p','Успешного прохождения тестирования!','welcome-wish'));
- const message=el('div',undefined,'welcome-message');message.append(heading,greeting,el('p','Выберите должность и пройдите проверку знаний по своему направлению','muted welcome-instruction'));intro.append(message,el('p','ООО «Парк». Все права защищены','welcome-copyright'));
+ const message=el('div',undefined,'welcome-message');message.append(heading,greeting);intro.append(message);
  layout.classList.add(selectedPosition?'welcome-identification':'welcome-selection');
  const panel=el('section',undefined,'welcome-panel');
  if(!selectedPosition){
