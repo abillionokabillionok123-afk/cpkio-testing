@@ -229,7 +229,6 @@ async function cashierTrainingDocuments(){
  const files=(await api('/api/training-materials')).filter(m=>m.audience==='cashiers');
  const card=el('section',undefined,'card account-results');
  if(canManageDocuments()){
-  const source=el('a','Исходный перечень вопросов кассиров · Word','button quiet');source.href='/api/admin/cashier-source';source.download='Тест_Кассиры.docx';card.append(source);
   const form=organizationalUploadForm({topic:'cashier-training',attraction:'cashiers',audience:'cashiers'},cashierTrainingDocuments);
   form.hidden=false;card.append(el('h2','Загрузить документ'),form);
  }

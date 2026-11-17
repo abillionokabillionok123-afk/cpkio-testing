@@ -139,6 +139,7 @@ async function appendLearningLeaderboard(parent){
 
 async function manageTestBanks(){
  const data=await api('/api/admin/test-banks');accountPage('Тесты, загруженные для прохождения сотрудниками');app.append(button('← Кабинет руководителя',managerCabinet,'quiet'));
+ const source=el('a','Исходный перечень вопросов кассиров · Word','button quiet');source.href='/api/admin/cashier-source';source.download='Тест_Кассиры.docx';app.append(source);
  const card=el('section',undefined,'card account-form'),form=el('form'),label=el('label','Служба / подразделение'),department=el('select');department.id='test-bank-department';label.htmlFor=department.id;department.required=true;
  for(const name of data.departments){const option=el('option',name);option.value=name;department.append(option);}form.append(label,department);
  const name=input(form,'Название теста (необязательно)','text','test-bank-name');name.required=false;name.maxLength=200;
