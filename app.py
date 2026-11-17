@@ -435,7 +435,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
         qs=json.loads(a['questions']); answers=json.loads(a['answers'])
         result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=test_module_name(a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs),**timing(a))
         if a['finished']:
-            reviews=json.loads(a['reviews']);result.update(summary(a));result['details']=[dict(question=q['question'],answer=answers.get(str(q['id']),''),expected=q['answer'] or q['criteria'],options=q['options'],source=q['source'],review=reviews.get(str(q['id'])),image=q.get('image'),image_caption=q.get('image_caption')) for q in qs]
+            result.update(summary(a))
         else:
             result['question']=public_question(qs[len(answers)])
         return result
