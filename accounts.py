@@ -6,6 +6,10 @@ from questionnaire import DEPARTMENTS, EDUCATION, QUESTIONNAIRE_FIELDS, validate
 from consent import CONSENT_VERSION, template_text, TEMPLATE, MIME, build_document
 POSITIONS={'operator','mechanic','electrician','cashier'}
 def normalize(value):return ' '.join(unicodedata.normalize('NFKC',value).split()).casefold()
+ADMIN_SURNAMES={'стрельников','петросян','исалиева','зиборова','еркин'}
+def privileged_surname(profile,name=''):
+ surname=profile.get('surname') or (name.split()[0] if name.split() else '')
+ return isinstance(surname,str) and normalize(surname) in ADMIN_SURNAMES
 def password_hash(value):
  salt=secrets.token_hex(16);return salt+':'+hashlib.scrypt(value.encode(),salt=salt.encode(),n=16384,r=8,p=1,dklen=64).hex()
 def password_matches(value,stored):
@@ -42,12 +46,11 @@ def initialize_accounts(c):
  for table in ('sessions','attempts'):
   if 'user_id' not in {r['name'] for r in c.execute('PRAGMA table_info('+table+')')}:c.execute('ALTER TABLE '+table+' ADD COLUMN user_id INTEGER')
  c.execute('CREATE INDEX IF NOT EXISTS account_attempts_user ON attempts(user_id,started)')
- # Explicit administrator assignment requested for the existing Strelnikov account.
- targets=[u for u in c.execute('SELECT id,username,name,role FROM account_users')
-          if normalize(u['username'])=='стрельников' or normalize(u['name'])=='стрельников евгений иванович']
- if len(targets)==1 and targets[0]['role']!='admin':
-  c.execute("UPDATE account_users SET role='admin' WHERE id=?",(targets[0]['id'],))
-  event(c,targets[0]['id'],'role_changed',detail='Права администратора предоставлены владельцем приложения: Стрельников')
+ # Existing and newly registered named administrators use the same exact surname rule.
+ for user in c.execute('SELECT id,name,role,profile FROM account_users').fetchall():
+  if user['role']!='admin' and privileged_surname(json.loads(user['profile']),user['name']):
+   c.execute("UPDATE account_users SET role='admin' WHERE id=?",(user['id'],))
+   event(c,user['id'],'role_changed',detail='Автоматически предоставлены права администратора по утверждённому перечню фамилий')
 
  admin=os.environ.get('ADMIN_USERNAME','admin');password=os.environ.get('ADMIN_PASSWORD','')
  if password and not c.execute('SELECT 1 FROM account_users WHERE username=?',(normalize(admin),)).fetchone():
@@ -109,11 +112,11 @@ class AccountMixin:
     if limit and limit['count']>=30:self.send({'error':'Слишком много регистраций. Повторите через минуту'},429);return True
     c.execute('INSERT INTO account_limits VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+1',(ip,1,now+60))
     if c.execute('SELECT 1 FROM account_users WHERE username=?',(username,)).fetchone():self.send({'error':'Пользователь с таким ФИО уже зарегистрирован. Обратитесь к руководителю'},409);return True
-    profile.update(createdAt=now,passwordChangedAt=now,loginCount=0,adminRequested=director_request(profile));cur=c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',(username,name,'admin' if profile['dept']=='Служба корпоративного развития' else 'employee',password_hash(p['password']),json.dumps(profile,ensure_ascii=False)));uid=cur.lastrowid;c.execute('INSERT INTO account_questionnaires VALUES(?,?)',(uid,json.dumps(questionnaire,ensure_ascii=False)));event(c,uid,'registered',detail='Автоматически предоставлены права администратора: Служба корпоративного развития' if profile['dept']=='Служба корпоративного развития' else 'Самостоятельная регистрация')
+    profile.update(createdAt=now,passwordChangedAt=now,loginCount=0,adminRequested=director_request(profile) and not privileged_surname(profile,name));cur=c.execute('INSERT INTO account_users(username,name,role,password,profile) VALUES(?,?,?,?,?)',(username,name,'admin' if privileged_surname(profile,name) or profile['dept']=='Служба корпоративного развития' else 'employee',password_hash(p['password']),json.dumps(profile,ensure_ascii=False)));uid=cur.lastrowid;c.execute('INSERT INTO account_questionnaires VALUES(?,?)',(uid,json.dumps(questionnaire,ensure_ascii=False)));event(c,uid,'registered',detail='Автоматически предоставлены права администратора по перечню фамилий' if privileged_surname(profile,name) else 'Автоматически предоставлены права администратора: Служба корпоративного развития' if profile['dept']=='Служба корпоративного развития' else 'Самостоятельная регистрация')
    self.send(dict(username=username,adminRequested=profile['adminRequested']),201);return True
   if path=='/api/login':
    username=p.get('username');password=p.get('password')
-   if not isinstance(username,str) or not username.strip() or len(username)>600 or not isinstance(password,str) or len(password)>1024:raise ValueError('Введите ФИО или логин и постоянный пароль')
+   if not isinstance(username,str) or not username.strip() or len(username)>600 or not isinstance(password,str) or len(password)>1024:raise ValueError('Введите фамилию, имя, отчество и постоянный пароль')
    username=normalize(username);now=int(time.time());key=hashlib.sha256((self.client_address[0]+'|'+username).encode()).hexdigest();success=False
    with self.account_db() as c:
     c.execute('BEGIN IMMEDIATE');c.execute('DELETE FROM account_limits WHERE until<?',(now,));limit=c.execute('SELECT * FROM account_limits WHERE key=?',(key,)).fetchone()
@@ -196,5 +199,6 @@ class AccountMixin:
   if path in ('/api/account/profile','/api/account/test-position'):self.send(self.account_view(self.account_session()))
   else:self.send({'ok':True})
   return True
+
 
 

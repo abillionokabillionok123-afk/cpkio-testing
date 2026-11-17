@@ -347,3 +347,12 @@ body.module-hub-background>header .manager-icon-button:hover{background:rgba(255
 @media(max-width:800px){.training-audience-grid{grid-template-columns:1fr;padding:20px;gap:16px}.training-audience-grid>.training-audience-tile{min-height:210px;padding:24px;gap:18px}.training-audience-grid>.training-documentation-tile{min-height:170px;gap:16px}.training-audience-grid>.training-documentation-tile>strong{font-size:20px}.training-audience-icon{width:56px;height:56px;flex-basis:56px}.training-audience-icon svg{width:32px;height:32px}}
 
 @media(min-width:1100px){.welcome-selection .welcome-message .welcome-greeting{max-width:none}.welcome-selection .welcome-message .welcome-greeting .welcome-test-rules{white-space:nowrap;font-size:clamp(14px,1.2vw,16px)}}
+
+
+/* Employee learning path: learning, testing, then attestation. */
+.main-module-grid{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,1fr);gap:12px;align-items:stretch}
+.main-module-path-arrow{display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 2px 3px #003e2c)}
+.main-module-path-arrow svg{width:44px;height:32px}
+.main-module-grid>.main-module-card{min-height:340px;padding:30px 22px}
+.main-module-grid>.main-module-card>strong{font-size:clamp(24px,2.4vw,32px)}
+@media(max-width:900px){.main-module-grid{grid-template-columns:minmax(0,1fr);gap:14px}.main-module-grid>.main-module-card{min-height:260px}.main-module-path-arrow{height:38px}.main-module-path-arrow svg{transform:rotate(90deg);width:38px;height:28px}}

@@ -24,7 +24,7 @@ function chooseModule(){
   const hasPhoto=['laguna','seventh-heaven','drop-tower','russian-coaster','mill','initial-operator'].includes(m.id);
   const icon=hasPhoto?el('img',undefined,'module-photo'):el('span',m.id==='cashier-basics'?'▤':'✓','attraction-icon');
   if(hasPhoto){icon.src='/module-'+m.id+'.jpg';icon.alt='';icon.width=160;icon.height=100;icon.loading='lazy';}else icon.setAttribute('aria-hidden','true');
-  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.id==='cashier-basics'?m.main_questions+' основных + '+m.price_questions+' по прайсу':m.questions_by_position[auth.position]+' вопросов в банке'} · ${m.ticket_count} в билете · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
+  choice.append(icon,el('strong',m.name),el('span',m.positions.map(p=>positions[p]).join(' · '),'attraction-position'),el('span',`${m.questions_by_position[auth.position]+' вопросов в банке'} · ${m.ticket_count} в билете · ${m.test_seconds/60} минут${['initial-operator','cleaner-basics'].includes(m.id)?' · автопроверка':''}`,'attraction-meta'));
   choice.ondblclick=e=>{e.preventDefault();openSelected(m.id);};
   choice.onclick=()=>{if(opening)return;selected=m.id;for(const other of choices)other.setAttribute('aria-pressed',String(other===choice));submit.disabled=false;};choices.push(choice);grid.append(choice);
  }
@@ -38,7 +38,7 @@ function parentTable(){
  for(const i of [1,2]){const row=el('tr');for(const part of ['name','phone','work']){const td=el('td');cells[`parent_${i}_${part}`]=td;row.append(td);}body.append(row);}table.append(head,body);return {table,cells};
 }
 async function identifyForSurvey(position){
- if(!auth.user)return accountLogin('attestation',position);
+ if(!auth.user)return accountLogin('testing',position);
  auth=await api('/api/account/test-position',{position});attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else chooseModule();
 }
 async function questionnaireForm(attraction){
@@ -49,7 +49,7 @@ async function questionnaireForm(attraction){
 }
 function login(selectedPosition){
  document.body.classList.remove('module-hub-background');app.classList.remove('module-selection','module-hub');
- if(!auth.user)return accountLogin('attestation',selectedPosition);
+ if(!auth.user)return accountLogin('testing',selectedPosition);
  if(selectedPosition)return identifyForSurvey(selectedPosition);
  stopTimer();document.body.classList.add('home-background');app.replaceChildren();
  const layout=el('section',undefined,'welcome-layout'),intro=el('div',undefined,'welcome-intro');
@@ -92,14 +92,24 @@ function renderAttempt(){
  const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));questionImage(card,q);let answerBox;
  if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;const copy=el('span',undefined,'option-copy');copy.append(el('span',o.text));const photo=optionPhoto(o);if(photo)copy.append(photo);label.append(radio,el('b',o.id),copy);card.append(label);}}
  else{const label=el('label','Ваши действия');label.htmlFor='free-answer';answerBox=el('textarea');answerBox.id='free-answer';answerBox.maxLength=4000;answerBox.required=true;answerBox.placeholder='Опишите действия своими словами…';card.append(label,answerBox,el('p','Ответ проверит руководитель по критериям банка вопросов.','fine'));}
- const toolbar=el('div',undefined,'toolbar');toolbar.append(el('span','Ответы сохраняются после отправки','fine'));const submit=el('button',attempt.answered===attempt.total-1?'Завершить проверку →':'Сохранить и продолжить →');submit.type='submit';toolbar.append(submit);card.append(toolbar);card.onsubmit=e=>{e.preventDefault();action(async()=>{const answer=answerBox?answerBox.value:new FormData(card).get('answer');attempt=await api('/api/answer',{attempt:attempt.id,question:q.id,answer});renderAttempt();window.scrollTo(0,0);},submit);};const clock=el('div','','test-timer');clock.setAttribute('role','timer');clock.setAttribute('aria-label','Оставшееся время');
+ const toolbar=el('div',undefined,'toolbar');toolbar.append(el('span','Ответы сохраняются после отправки','fine'));const submit=el('button',attempt.answered===attempt.total-1?'Завершить проверку →':'Сохранить и продолжить →');submit.type='submit';toolbar.append(submit);card.append(toolbar);if(isQuestionBankTest(attempt.attraction)){const confirmation=el('div');confirmation.hidden=true;confirmation.append(el('p','Завершить тест сейчас? Неотправленные ответы останутся без ответа.'),button('Да, завершить тест',async()=>{attempt=await api('/api/finish',{attempt:attempt.id});renderAttempt();},'quiet'),button('Продолжить тест',()=>{confirmation.hidden=true;},'quiet'));card.append(button('Завершить тест досрочно',()=>{confirmation.hidden=!confirmation.hidden;},'quiet'),confirmation);}card.onsubmit=e=>{e.preventDefault();action(async()=>{const answer=answerBox?answerBox.value:new FormData(card).get('answer');attempt=await api('/api/answer',{attempt:attempt.id,question:q.id,answer});renderAttempt();window.scrollTo(0,0);},submit);};const clock=el('div','','test-timer');clock.setAttribute('role','timer');clock.setAttribute('aria-label','Оставшееся время');
  const end=performance.now()+attempt.remaining*1000;let syncing=false;
  const tick=()=>{const remaining=Math.max(0,Math.ceil((end-performance.now())/1000));clock.textContent='Осталось '+duration(remaining);clock.classList.toggle('urgent',remaining<=60);if(!remaining&&!syncing){syncing=true;submit.disabled=true;api('/api/current').then(a=>{attempt=a;renderAttempt();}).catch(e=>{showError(e.message);syncing=false;});}};
  if(attempt.remaining!==null){timer=setInterval(tick,1000);tick();}else clock.textContent='Старая попытка без лимита времени';
  wrap.append(top,clock,progress,card,el('p',attempt.employee+' · Версия банка '+attempt.version,'fine'));app.append(wrap);
 }
-function result(){title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);app.append(el('p',`Время прохождения: ${duration(attempt.duration)}${attempt.timed_out?' · Время теста исчерпано. Неотправленные ответы — 0 баллов.':''}`,'muted'));const stats=el('div',undefined,'stats');for(const [v,t] of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const s=el('div',undefined,'stat');s.append(el('b',v),el('span',t));stats.append(s);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены. При необходимости обсудите ошибки с руководителем.','muted'));
- const card=el('section',undefined,'card');card.append(el('h2','Разбор ответов'));for(const [i,d]of attempt.details.entries()){const details=el('details');details.append(el('summary',`${i+1}. ${d.question}`));questionImage(details,d);const chosen=d.options.find(o=>o.id===d.answer);const expected=d.options.find(o=>o.id===d.expected);details.append(el('p','Ваш ответ: '+(chosen?chosen.id+'. '+chosen.text:(d.answer||'Не отправлен — 0 баллов')),'answer-text'),el('p','Эталон: '+(expected?expected.id+'. '+expected.text:d.expected)),el('p',d.source,'fine'));if(d.review)details.append(el('p',`Оценка: ${d.review.score}/1. ${d.review.note}`));card.append(details);}card.append(button('Обновить результат',async()=>{attempt=await api('/api/current');result();},'quiet'),button('Новая попытка',async()=>{chooseModule(attempt.employee);},'quiet'));app.append(card);}
+function result(){
+ if(isQuestionBankTest(attempt.attraction)){
+  title(attempt.timed_out?'Тестирование завершено: время истекло':'Тестирование завершено',attempt.employee+' · '+attempt.attraction_name);
+  const stats=el('div',undefined,'stats');
+  for(const [value,label]of [[duration(attempt.duration),'Время прохождения (мин:сек)'],[attempt.total,'Задано вопросов'],[attempt.answered,'Дано ответов'],[attempt.correct,'Правильных ответов'],[attempt.incorrect,'Неправильных ответов']]){const item=el('div',undefined,'stat');item.append(el('b',value),el('span',label));stats.append(item);}
+  app.append(stats,el('p','Результат сохранён в Вашем личном кабинете.'+(attempt.unanswered?' Без ответа: '+attempt.unanswered+'.':''),'muted'));
+ }else{
+  title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);
+  app.append(el('p',`Время прохождения: ${duration(attempt.duration)}`,'muted'));
+  const stats=el('div',undefined,'stats');for(const [value,label]of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const item=el('div',undefined,'stat');item.append(el('b',value),el('span',label));stats.append(item);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены.','muted'));
+ }
+ const card=el('section',undefined,'card');card.append(el('h2','Разбор ответов'));for(const [i,d]of attempt.details.entries()){const details=el('details');details.append(el('summary',`${i+1}. ${d.question}`));questionImage(details,d);const chosen=d.options.find(o=>o.id===d.answer);const expected=d.options.find(o=>o.id===d.expected);details.append(el('p','Ваш ответ: '+(chosen?chosen.id+'. '+chosen.text:(d.answer||'Не отправлен — 0 баллов')),'answer-text'),el('p','Эталон: '+(expected?expected.id+'. '+expected.text:d.expected)),el('p',d.source,'fine'));if(d.review)details.append(el('p',`Оценка: ${d.review.score}/1. ${d.review.note}`));card.append(details);}card.append(button('Обновить результат',async()=>{attempt=await api('/api/account/attempt/'+attempt.id);result();},'quiet'),button(isQuestionBankTest(attempt.attraction)?'Пройти тест повторно':'Новая попытка',async()=>{if(isQuestionBankTest(attempt.attraction)){auth=await api('/api/account/test-position',{position:attempt.position});await questionnaireForm(attempt.attraction);}else chooseModule();},'quiet'));app.append(card);}
 function formatDate(n){return n?new Date(n*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';}
 function analyticsCharts(data,selected,services){
  const grid=el('div',undefined,'analytics-charts');
@@ -165,22 +175,26 @@ document.getElementById('logout').onclick=()=>action(async()=>{await api('/api/l
 
 function mainModuleIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2.5');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
- const shapes=kind==='organizational-documents'?['M5 15V9h14l5 6h19v27H5Z','M12 23h24M12 30h18']:kind==='leaderboard'?['M15 5h18v12c0 8-4 13-9 13s-9-5-9-13Z','M15 9H7v6c0 7 4 10 10 10M33 9h8v6c0 7-4 10-10 10','M24 30v9M15 43h18M19 39h10']:kind==='qualification'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
+ const shapes=kind==='attestation'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='organizational-documents'?['M5 15V9h14l5 6h19v27H5Z','M12 23h24M12 30h18']:kind==='leaderboard'?['M15 5h18v12c0 8-4 13-9 13s-9-5-9-13Z','M15 9H7v6c0 7 4 10 10 10M33 9h8v6c0 7-4 10-10 10','M24 30v9M15 43h18M19 39h10']:kind==='qualification'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
  for(const d of shapes){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);svg.append(p);}return svg;
 }
+function attestationDevelopment(){title('Аттестация','получение Вами допуска к эксплуатации аттракционов и объектов');app.append(el('p','Раздел находится в стадии разработки.','card'),button('← На главную',()=>{location.hash='';},'quiet'));}
 async function mainModules(){
  title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
  app.querySelector('.eyebrow')?.remove();
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
- for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['attestation','Аттестация','Проверка знаний по вашей должности']]){
+ for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['testing','Тестирование','Проверка знаний по вашей должности'],['attestation','Аттестация','получение Вами допуска к эксплуатации аттракционов и объектов']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
   icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span','Открыть модуль →','main-module-link'));grid.append(card);
+  if(id!=='attestation'){const arrow=el('span',undefined,'main-module-path-arrow');arrow.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 32');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M4 16h38M30 5l12 11-12 11');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);arrow.append(svg);grid.append(arrow);}
  }
  const leaderboard=el('div');app.append(grid,leaderboard,el('p','ООО «Парк». Все права защищены','hub-copyright'));await appendLearningLeaderboard(leaderboard);
 }
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
+function canManageDocuments(){const surname=auth.user?.profile.surname||auth.user?.name?.trim().split(/\s+/)[0]||'';return auth.role==='admin'&&['стрельников','петросян','исалиева','зиборова','еркин'].includes(surname.normalize('NFKC').trim().toLocaleLowerCase('ru'));}
+function isQuestionBankTest(id){return id==='cashier-basics'||id.startsWith('uploaded-');}
 function trainingAudienceIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
@@ -214,7 +228,8 @@ async function cashierTrainingDocuments(){
  app.append(button('← К подразделам обучения',()=>{location.hash='training';},'quiet'));
  const files=(await api('/api/training-materials')).filter(m=>m.audience==='cashiers');
  const card=el('section',undefined,'card account-results');
- if(auth.role==='admin'){
+ if(canManageDocuments()){
+  const source=el('a','Исходный перечень вопросов кассиров · Word','button quiet');source.href='/api/admin/cashier-source';source.download='Тест_Кассиры.docx';card.append(source);
   const form=organizationalUploadForm({topic:'cashier-training',attraction:'cashiers',audience:'cashiers'},cashierTrainingDocuments);
   form.hidden=false;card.append(el('h2','Загрузить документ'),form);
  }
@@ -291,7 +306,7 @@ async function trainingTopicModule(id,openAttraction=null,audience='technical',s
  app.append(button('← К направлениям обучения',()=>{location.hash='training/'+(documentation?'documentation':audience);},'quiet'));
  const content=el('section',undefined,'card');content.append(el('h2','Учебные материалы'),el('p','Выберите аттракцион и раскройте раздел с материалами.','muted'));
  const management=el('section',undefined,'training-management');
- if(auth.role!=='admin')management.append(el('p','Загружать и удалять материалы может руководитель.','fine'));
+ if(!canManageDocuments())management.append(el('p','Загружать и удалять материалы может руководитель.','fine'));
  else management.append(el('p','Режим руководителя: можно добавлять и удалять материалы.','fine'));
  content.append(management);
  const label=el('label','Поиск аттракциона');label.htmlFor='training-attraction-search';const search=el('input');search.id=label.htmlFor;search.type='search';search.placeholder='Название аттракциона';
@@ -300,15 +315,15 @@ async function trainingTopicModule(id,openAttraction=null,audience='technical',s
  for(const attraction of attractionDirectory.filter(a=>!documentation||a.id===selectedAttraction)){
   const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id&&(!m.audience||m.audience==='general'||m.audience===audience));
   section.open=documentation||attraction.id===openAttraction;section.append(el('summary',attraction.label+' · '+files.length+' '+(files.length===1?'файл':'файлов')));
-  const body=el('div');body.append(el('h3',attraction.name));
+  const body=el('div');body.append(el('h3',attraction.name),el('p','Эксплуатационные документы также доступны в корпоративном приложении "Парк" в разделе "Диск"','fine'));
   if(!files.length)body.append(el('p','Материалы пока не загружены.','muted'));
   for(const file of files){const row=el('div',undefined,'training-material-file'),link=el('a','Скачать','button quiet');link.href='/api/training-materials/'+file.id;link.download=file.filename;
    row.append(el('h4',file.title),el('p',file.filename+' · '+(file.size/1024/1024<1?Math.ceil(file.size/1024)+' КБ':(file.size/1024/1024).toFixed(1)+' МБ'),'fine'),link);
-   if(auth.role==='admin'){const confirm=el('div');confirm.hidden=true;confirm.append(el('p','Удалить файл «'+file.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:file.id,confirmation:file.id});await trainingTopicModule(id,attraction.id,audience,selectedAttraction);},'quiet danger-text'),button('Отмена',()=>{confirm.hidden=true;},'quiet'));row.append(button('Удалить документ',()=>{confirm.hidden=false;},'quiet danger-text'),confirm);}
+   if(canManageDocuments()){const confirm=el('div');confirm.hidden=true;confirm.append(el('p','Удалить файл «'+file.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:file.id,confirmation:file.id});await trainingTopicModule(id,attraction.id,audience,selectedAttraction);},'quiet danger-text'),button('Отмена',()=>{confirm.hidden=true;},'quiet'));row.append(button('Удалить документ',()=>{confirm.hidden=false;},'quiet danger-text'),confirm);}
    body.append(row);
   }
   if(!documentation){const label=el('label',undefined,'documentation-study-check'),check=el('input');check.type='checkbox';check.checked=files.length>0&&files.every(d=>learned.has(d.id));check.disabled=!files.length;label.append(check,el('span','Материалы этого модуля по аттракциону мной изучены'));check.onchange=()=>action(async()=>{check.disabled=true;try{await api('/api/account/materials-study',{topic:id,audience,attraction:attraction.id,studied:check.checked,documentIds:files.map(d=>d.id)});await trainingTopicModule(id,attraction.id,audience,selectedAttraction);}catch(e){check.checked=!check.checked;throw e;}finally{check.disabled=false;}});body.append(label);}
-  if(auth.role==='admin'){
+  if(canManageDocuments()){
    const form=el('form');form.append(el('h4','Загрузить учебный материал'));const name=input(form,'Название материала (необязательно)','text','material-title-'+attraction.id);name.required=false;name.maxLength=200;
    const fileLabel=el('label','Файл'),fileInput=el('input');fileInput.type='file';fileInput.id='material-file-'+attraction.id;fileInput.required=true;fileInput.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';fileLabel.htmlFor=fileInput.id;
    const submit=el('button','Загрузить файл','button');submit.type='submit';const status=el('p',undefined,'fine');status.setAttribute('role','status');
@@ -326,7 +341,7 @@ async function trainingDocumentation(){
  const [materials,studies]=await Promise.all([api('/api/training-materials'),api('/api/account/documentation-studies')]);const studiedIds=new Set(studies.map(r=>r.material_id));
  title('Эксплуатационная документация по аттракционам','Выберите аттракцион');app.append(button('← К обучению',()=>{location.hash='training';},'quiet'));const label=el('label','Поиск аттракциона'),search=el('input');label.htmlFor='documentation-search';search.id=label.htmlFor;search.type='search';const grid=el('div',undefined,'attraction-grid documentation-tiles');app.append(label,search,grid);const tiles=[];
  for(const a of attractionDirectory){const card=el('article',undefined,'card documentation-tile'),documents=materials.filter(m=>m.topic==='documentation'&&m.attraction===a.id&&m.audience==='general'),tile=button('',()=>{location.hash='training/documentation/'+a.id;},'attraction-choice');tile.append(mainModuleIcon('training'),el('strong',a.name),el('span',[a.risk,a.year].filter(Boolean).join(' · '),'attraction-meta'),el('span','Документов: '+documents.length,'fine'));card.append(tile);
-  const label=el('label',undefined,'documentation-study-check'),check=el('input');check.type='checkbox';check.checked=documents.length>0&&documents.every(d=>studiedIds.has(d.id));check.indeterminate=!check.checked&&documents.some(d=>studiedIds.has(d.id));check.disabled=!documents.length;label.append(check,el('span','Документация по аттракциону мной изучена'));check.onchange=()=>action(async()=>{check.disabled=true;try{await api('/api/account/documentation-study',{attraction:a.id,studied:check.checked,documentIds:documents.map(d=>d.id)});await trainingDocumentation();}catch(e){check.checked=!check.checked;throw e;}finally{check.disabled=false;}});card.append(label);if(auth.role==='admin')card.append(button('Загрузить новый документ',()=>{location.hash='training/documentation/'+a.id;},'quiet'));grid.append(card);tiles.push([a,card]);
+  const label=el('label',undefined,'documentation-study-check'),check=el('input');check.type='checkbox';check.checked=documents.length>0&&documents.every(d=>studiedIds.has(d.id));check.indeterminate=!check.checked&&documents.some(d=>studiedIds.has(d.id));check.disabled=!documents.length;label.append(check,el('span','Документация по аттракциону мной изучена'));check.onchange=()=>action(async()=>{check.disabled=true;try{await api('/api/account/documentation-study',{attraction:a.id,studied:check.checked,documentIds:documents.map(d=>d.id)});await trainingDocumentation();}catch(e){check.checked=!check.checked;throw e;}finally{check.disabled=false;}});card.append(label,el('p','Эксплуатационные документы также доступны в корпоративном приложении "Парк" в разделе "Диск"','fine'));if(canManageDocuments())card.append(button('Загрузить новый документ',()=>{location.hash='training/documentation/'+a.id;},'quiet'));grid.append(card);tiles.push([a,card]);
  }search.oninput=()=>{const q=search.value.trim().toLocaleLowerCase('ru');for(const [a,tile]of tiles)tile.hidden=!a.label.toLocaleLowerCase('ru').includes(q);};
 }
 function organizationalUploadForm(scope,back,replacing=null){
@@ -335,14 +350,15 @@ function organizationalUploadForm(scope,back,replacing=null){
 }
 async function organizationalDocuments(){
  if(!auth.user)return accountLogin('organizational');title('Организационные документы');app.append(button('← На главную',()=>{location.hash='';},'quiet'));const qualifications=button('Квалификационные требования →',()=>{location.hash='organizational-documents/qualification';},'training-topic-button');const files=(await api('/api/training-materials')).filter(m=>m.topic==='organizational');const card=el('section',undefined,'card account-results');card.id='organizational-training-documents';card.hidden=true;const documents=button('Документы по обучению и тестированию →',()=>{card.hidden=!card.hidden;documents.setAttribute('aria-expanded',String(!card.hidden));},'training-topic-button');documents.setAttribute('aria-expanded','false');documents.setAttribute('aria-controls',card.id);
- if(auth.role==='admin'){const form=organizationalUploadForm({topic:'organizational',attraction:'organization',audience:'general'},organizationalDocuments);card.append(button('Загрузить новый документ',()=>{form.hidden=!form.hidden;},'quiet'),form);}
+ if(canManageDocuments()){const form=organizationalUploadForm({topic:'organizational',attraction:'organization',audience:'general'},organizationalDocuments);card.append(button('Загрузить новый документ',()=>{form.hidden=!form.hidden;},'quiet'),form);}
  if(!files.length)card.append(el('p','Документы пока не загружены.','muted'));
  for(const doc of files){const item=el('article',undefined,'training-material-file'),link=el('a','Скачать документ','button quiet');link.href='/api/training-materials/'+doc.id;link.download=doc.filename;item.append(el('h3',doc.title),el('p',doc.filename,'fine'),link);
-  if(auth.role==='admin'){const replace=organizationalUploadForm({},organizationalDocuments,doc),confirmation=el('div');confirmation.hidden=true;confirmation.append(el('p','Удалить документ «'+doc.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:doc.id,confirmation:doc.id});await organizationalDocuments();},'quiet danger-text'),button('Отмена',()=>{confirmation.hidden=true;},'quiet'));item.append(button('Заменить документ',()=>{replace.hidden=!replace.hidden;},'quiet'),replace,button('Удалить документ',()=>{confirmation.hidden=false;},'quiet danger-text'),confirmation);}card.append(item);
+  if(canManageDocuments()){const replace=organizationalUploadForm({},organizationalDocuments,doc),confirmation=el('div');confirmation.hidden=true;confirmation.append(el('p','Удалить документ «'+doc.filename+'»?'),button('Да, удалить',async()=>{await api('/api/admin/training-materials/delete',{id:doc.id,confirmation:doc.id});await organizationalDocuments();},'quiet danger-text'),button('Отмена',()=>{confirmation.hidden=true;},'quiet'));item.append(button('Заменить документ',()=>{replace.hidden=!replace.hidden;},'quiet'),replace,button('Удалить документ',()=>{confirmation.hidden=false;},'quiet danger-text'),confirmation);}card.append(item);
  }const right=el('section',undefined,'organizational-documents-content');right.append(qualifications,documents,card);const layout=el('div',undefined,'qualification-layout');layout.append(qualificationLawReminder(),right);app.append(layout);
 }
 async function routeMainModule(){
  auth=await api('/api/me');
+ modules=await api('/api/modules');
  if(auth.user){await verifyNotificationEmail();await refreshNotificationBell();}
  if(auth.user&&auth.role==='employee'&&!auth.user.questionnaireComplete)return accountCompleteQuestionnaire(routeMainModule);
  if(location.hash==='#account')return personalCabinet();
@@ -356,8 +372,9 @@ async function routeMainModule(){
  }
  if(location.hash==='#organizational-documents')return organizationalDocuments();
  if(location.hash==='#organizational-documents/qualification'||location.hash==='#qualification'){if(!auth.user)return accountLogin('qualification');return qualificationModule();}
- if(location.hash!=='#attestation')return mainModules();
- if(!auth.user)return accountLogin('attestation');
+ if(location.hash==='#attestation')return attestationDevelopment();
+ if(location.hash!=='#testing')return mainModules();
+ if(!auth.user)return accountLogin('testing');
  if(!auth.user.profile.dept)return accountProfile(true,()=>login());
  attempt=await api('/api/current');if(attempt&&!attempt.finished)renderAttempt();else login();
  app.prepend(button('← На главную',()=>{location.hash='';},'quiet module-home'));
@@ -367,4 +384,5 @@ window.addEventListener('focus',()=>{if(auth.user)action(refreshNotificationBell
 document.getElementById('notification-bell')?.addEventListener('click',()=>action(openNotifications));
 if(typeof setInterval==='function')setInterval(()=>{if(auth.user)action(refreshNotificationBell);},60000);
 action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');await routeMainModule();});
+
 

@@ -1,45 +1,105 @@
-from test_app import TestingSite
+import base64,hashlib,http.client,json,os,tempfile,threading,time,unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
 import app
 
-class CashierTests(TestingSite):
- def test_cashier_access_and_scoring(self):
-  status,modules,_=self.request('/api/modules');self.assertEqual(status,200)
-  counts={p:sum(p in m['positions'] for m in modules) for p in app.POSITIONS}
-  self.assertEqual(counts,dict(operator=6,mechanic=4,electrician=4,cashier=1,cleaner=0))
-  for role in (p for p in app.POSITIONS if p!='cleaner'):
-   status,data,cookie=self.employee_login('Проверка раздела кассиров',role)
-   session=dict(cookie=cookie.split(';')[0],csrf=data['csrf'])
-   if role!='cashier':
-    status,result,_=self.request('/api/start',dict(attraction='cashier-basics'),session)
-    if role in ('mechanic','electrician'):self.assertEqual(status,200);self.assertNotEqual(result['attraction'],'cashier-basics')
-    else:self.assertEqual(status,400)
-    continue
-   self.assertEqual(self.request('/api/start',dict(attraction='mill',position='operator'),session)[0],400)
-   status,current,_=self.request('/api/start',dict(attraction='cashier-basics'),session);self.assertEqual(status,200)
-   self.assertEqual(current['position'],'cashier');self.assertTrue(599<=current['remaining']<=600)
-   qs={q['id']:q for q in app.CASHIER_FULL['questions']};self.assertEqual(len(app.CASHIER['questions']),47)
-   aid=current['id']
-   for _ in range(30):
-    q=current['question'];self.assertNotIn('answer',q);self.assertTrue(q['id'].startswith(('CA-','PRICE-')))
-    status,current,_=self.request('/api/answer',dict(attempt=aid,question=q['id'],answer=qs[q['id']]['answer'] if q['options'] else 'Ответ кассира'),session);self.assertEqual(status,200)
-   self.assertEqual((current['correct'],current['pending']),(28,2))
-   admin=self.login('admin');saved=self.request('/api/admin/attempt/'+aid,session=admin)[1]
-   for q in saved['questions']:
-    if not q['options']:self.assertEqual(self.request('/api/admin/review',dict(attempt=aid,question=q['id'],score=1,note='Проверено'),admin)[0],200)
-   result=self.request('/api/current',session=session)[1];self.assertEqual((result['correct'],result['pending']),(30,0))
+class CashierTests(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();app.DB_PATH=self.tmp.name+'/test.sqlite'
+  self.env=patch.dict(os.environ,{'ADMIN_PASSWORD':'test-admin-password','COOKIE_SECURE':'0','DATABASE_URL':''});self.env.start();app.initialize()
+  self.server=ThreadingHTTPServer(('127.0.0.1',0),app.Handler);threading.Thread(target=self.server.serve_forever,daemon=True).start()
+ def tearDown(self):self.server.shutdown();self.server.server_close();self.env.stop();self.tmp.cleanup()
+ def req(self,path,p=None,session=None):
+  c=http.client.HTTPConnection('127.0.0.1',self.server.server_port);headers={'Content-Type':'application/json'}
+  if session:headers.update(Cookie=session['cookie'],**{'X-CSRF-Token':session['csrf']})
+  c.request('GET' if p is None else 'POST',path,None if p is None else json.dumps(p),headers);r=c.getresponse();raw=r.read();status=r.status;h=dict(r.getheaders());c.close();data=json.loads(raw) if h['Content-Type'].startswith('application/json') else raw;return status,data,h
+ def employee(self,surname='Проверка',position='cashier',department='Дирекция'):
+  p=dict(surname=surname,givenName='Тест',patronymic='Тестович',dept=department,position='Кассир',birth_date='1990-01-01',address='Волгоград',phone='+79991234567',email='test@example.invalid',education='Высшее',diploma_specialty='Специалист',password='test-employee-password',personal_data_consent=True,consent_version=app.CONSENT_VERSION)
+  status,u,_=self.req('/api/register',p);self.assertEqual(status,201,u)
+  status,login,h=self.req('/api/login',dict(username=u['username'],password=p['password']));self.assertEqual(status,200,login)
+  session=dict(cookie=h['Set-Cookie'].split(';')[0],csrf=login['csrf'],uid=login['user']['id']);self.assertEqual(self.req('/api/account/test-position',dict(position=position),session)[0],200);return session
+ def start(self,s):
+  status,a,_=self.req('/api/start',dict(attraction='cashier-basics'),s);self.assertEqual(status,200,a);return a
+ def ids(self,aid):
+  with app.db() as c:row=c.execute('SELECT questions FROM attempts WHERE id=?',(aid,)).fetchone();return [q['id'] for q in json.loads(row['questions'])]
+ def test_bank_exact_and_public_metadata(self):
+  self.assertEqual(len(app.CASHIER['questions']),29)
+  self.assertTrue(all(len(q['options'])==4 and q['answer'] in [o['id'] for o in q['options']] for q in app.CASHIER['questions']))
+  status,modules,_=self.req('/api/modules');m=next(m for m in modules if m['id']=='cashier-basics');self.assertEqual((m['ticket_count'],m['questions'],m['price_questions']),(20,29,0))
+  self.assertTrue(all(q['id'].startswith('CASH-DOC-') for q in app.CASHIER['questions']))
+ def test_twenty_and_fresh_question_priority(self):
+  history=[];all_ids={q['id'] for q in app.CASHIER['questions']};seen=set()
+  for i in range(8):
+   ids=app.ticket('cashier-basics','cashier',history);self.assertEqual((len(ids),len(set(ids))),(20,20));self.assertTrue(set(ids)<=all_ids)
+   if history:self.assertEqual(len(set(ids)-{q['id'] for q in json.loads(history[0]['questions'])}),9)
+   if i==1:self.assertEqual(set(ids)|seen,all_ids)
+   history.insert(0,{'questions':json.dumps([{'id':qid} for qid in ids])});seen.update(ids)
+ def test_full_result_history_and_repeat(self):
+  s=self.employee();a=self.start(s);aid=a['id'];first=set(self.ids(aid));bank={q['id']:q for q in app.CASHIER['questions']}
+  self.assertEqual(self.start(s)['id'],aid)
+  with app.db() as c:c.execute('UPDATE attempts SET started=? WHERE id=?',(int(time.time())-65,aid))
+  for index in range(20):
+   q=a['question'];self.assertNotIn('answer',q);answer=bank[q['id']]['answer']
+   if index>=18:answer=next(o['id'] for o in q['options'] if o['id']!=answer)
+   status,a,_=self.req('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),s);self.assertEqual(status,200,a)
+  self.assertTrue(a['finished']);self.assertEqual([a[k] for k in ['total','answered','correct','incorrect','unanswered','pending']],[20,20,18,2,0,0]);self.assertGreaterEqual(a['duration'],65)
+  rows=self.req('/api/account/results',session=s)[1];self.assertEqual(rows[0]['answered'],20);self.assertEqual(rows[0]['incorrect'],2)
+  b=self.start(s);self.assertNotEqual(b['id'],aid);self.assertEqual(len(set(self.ids(b['id']))-first),9)
+  old=self.req('/api/account/attempt/'+aid,session=s)[1];self.assertEqual(old['id'],aid);self.assertEqual(old['correct'],18)
+  other=self.employee('Другой');self.assertEqual(self.req('/api/account/attempt/'+aid,session=other)[0],403);self.assertEqual(self.req('/api/finish',dict(attempt=aid),other)[0],403)
+ def test_partial_and_timeout_counts(self):
+  s=self.employee();a=self.start(s);aid=a['id'];bank={q['id']:q for q in app.CASHIER['questions']}
+  for i in range(3):
+   q=a['question'];answer=bank[q['id']]['answer'] if i<2 else next(o['id'] for o in q['options'] if o['id']!=bank[q['id']]['answer'])
+   status,a,_=self.req('/api/answer',dict(attempt=aid,question=q['id'],answer=answer),s);self.assertEqual(status,200)
+  status,a,_=self.req('/api/finish',dict(attempt=aid),s);self.assertEqual(status,200);self.assertEqual([a[k] for k in ['answered','correct','incorrect','unanswered']],[3,2,1,17])
+  self.assertEqual(self.req('/api/finish',dict(attempt=aid),s)[1]['duration'],a['duration'])
+  b=self.start(s)
+  with app.db() as c:c.execute('UPDATE attempts SET deadline=? WHERE id=?',(int(time.time())-1,b['id']))
+  a=self.req('/api/current',session=s)[1];self.assertTrue(a['timed_out']);self.assertEqual((a['answered'],a['incorrect'],a['unanswered']),(0,0,20))
+ def test_source_protection_and_persistence(self):
+  s=self.employee();self.assertEqual(self.req('/api/admin/cashier-source',session=s)[0],403)
+  admin=self.employee('Стрельников')
+  self.assertEqual(self.req('/api/admin/cashier-source',session=admin)[1],(app.ROOT/'sources'/'cashier-test.docx').read_bytes())
+  a=self.start(s);self.req('/api/finish',dict(attempt=a['id']),s);first=set(self.ids(a['id']));app.initialize();b=self.start(s);self.assertEqual(len(set(self.ids(b['id']))-first),9)
+ def test_named_administrators_and_leaderboard_privacy(self):
+  people=[]
+  for surname in ['СТРЕЛЬНИКОВ','Петросян','Исалиева','Зиборова','Еркин','Петров']:
+   session=self.employee(surname);profile=self.req('/api/me',session=session)[1]['user'];people.append(session)
+   self.assertEqual(profile['role'],'employee' if surname=='Петров' else 'admin')
+   with app.db() as c:c.execute('INSERT INTO documentation_studies(user_id,material_id,attraction,filename,title,content_hash,employee,department,studied_at) VALUES(?,?,?,?,?,?,?,?,?)',(session['uid'],'test-doc','drop-tower','test.pdf','Тест','hash',profile['name'],'Дирекция',int(time.time())))
+  rows=self.req('/api/learning-leaderboard',session=people[-1])[1]['rows'];self.assertEqual([r['employee'] for r in rows],['Петров Тест Тестович'])
+ def test_existing_named_account_is_promoted(self):
+  session=self.employee('Зиборова')
+  with app.db() as c:c.execute("UPDATE account_users SET role='employee' WHERE id=?",(session['uid'],))
+  app.initialize();self.assertEqual(self.req('/api/me',session=session)[1]['role'],'admin')
+ def test_uploaded_department_test_and_file_permissions(self):
+  manager=self.employee('Стрельников');staff=self.employee('Кассир',department='Служба кассиров');other=self.employee('Оператор',position='operator',department='Служба сервиса');ordinary_admin=self.employee('Руководитель',department='Служба корпоративного развития')
+  raw=(app.ROOT/'sources'/'cashier-test.docx').read_bytes();payload=dict(department='Служба кассиров',filename='Тест_Кассиры.docx',name='Назначенный тест кассиров',data=base64.b64encode(raw).decode())
+  for session in [staff,other,ordinary_admin]:
+   self.assertEqual(self.req('/api/admin/test-banks/upload',payload,session)[0],403)
+   self.assertEqual(self.req('/api/admin/training-materials/upload',{},session)[0],403)
+   self.assertEqual(self.req('/api/admin/test-banks',session=session)[0],403)
+  status,uploaded,_=self.req('/api/admin/test-banks/upload',payload,manager);self.assertEqual(status,201,uploaded);self.assertEqual((uploaded['questions'],uploaded['ticket_count']),(29,20))
+  modules=self.req('/api/modules',session=staff)[1];self.assertEqual([m['id'] for m in modules],[uploaded['id']]);self.assertEqual(self.req('/api/admin/test-banks',session=manager)[1]['banks'][0]['active'],True)
+  self.assertEqual(self.req('/api/admin/test-banks/source/'+uploaded['id'],session=staff)[0],403)
+  self.assertEqual(self.req('/api/admin/test-banks/source/'+uploaded['id'],session=manager)[1],raw)
+  self.assertEqual(self.req('/api/start',dict(attraction=uploaded['id']),other)[0],400)
+  a=self.start(staff);self.assertEqual(a['attraction'],uploaded['id']);self.assertEqual(a['total'],20);self.assertNotIn('answer',a['question']);self.assertTrue(a['question']['id'].startswith('UP-'))
+  first=set(self.ids(a['id']));self.assertEqual(self.req('/api/finish',dict(attempt=a['id']),staff)[0],200);b=self.start(staff);self.assertEqual(len(set(self.ids(b['id']))-first),9)
+  # A replacement affects new attempts only and does not erase the in-progress snapshot.
+  status,replacement,_=self.req('/api/admin/test-banks/upload',{**payload,'name':'Новая версия'},manager);self.assertEqual(status,201);self.assertEqual(self.start(staff)['id'],b['id'])
+  self.req('/api/finish',dict(attempt=b['id']),staff);new=self.start(staff);self.assertEqual(new['attraction'],replacement['id'])
+  status,error,_=self.req('/api/admin/test-banks/upload',{**payload,'data':base64.b64encode(b'bad').decode()},manager);self.assertEqual(status,400)
+  active=[m for m in self.req('/api/admin/test-banks',session=manager)[1]['banks'] if m['active']];self.assertEqual([m['id'] for m in active],[replacement['id']])
+  for topic,attraction in [('organizational','organization'),('safe-operation','drop-tower')]:
+   data=dict(topic=topic,attraction=attraction,audience='general',filename='test.pdf',title='Документ',data=base64.b64encode(b'%PDF-test').decode());self.assertEqual(self.req('/api/admin/training-materials/upload',data,manager)[0],200)
+ def test_highlighted_import_matches_supplied_answers(self):
+  from testbanks import parse_docx
+  imported=parse_docx((app.ROOT/'sources'/'cashier-test.docx').read_bytes(),'Тест_Кассиры.docx')
+  self.assertEqual([(q['question'],q['options'],q['answer']) for q in imported['questions']],[(q['question'],q['options'],q['answer']) for q in app.CASHIER['questions']])
+ def test_other_roles_cannot_take_cashier_bank(self):
+  s=self.employee(position='operator');self.assertEqual(self.req('/api/start',dict(attraction='cashier-basics'),s)[0],400)
 
- def test_price_composition_and_authoritative_values(self):
-  for _ in range(100):
-   ids=app.ticket('cashier-basics','cashier')
-   self.assertEqual(len(ids),30);self.assertEqual(len(set(ids)),30)
-   self.assertEqual(sum(i.startswith('PRICE-') for i in ids),15)
-   self.assertEqual(sum(i.startswith('CA-') for i in ids),15)
-  items={i['id']:i for i in app.CASHIER_PRICES['items']}
-  self.assertEqual(len(items),53)
-  for q in app.PRICE_QUESTIONS:
-   self.assertEqual(len(q['options']),3)
-   correct=next(o['text'] for o in q['options'] if o['id']==q['answer'])
-   self.assertEqual(correct,str(items[q['id']]['price'])+' руб.')
-   self.assertEqual(len({o['text'] for o in q['options']}),3)
-  self.assertEqual(next(i['price'] for i in items.values() if i['name']=='Русские горки'),900)
-  self.assertFalse(any('Лагуна' in i['name'] for i in items.values()))
+if __name__=='__main__':unittest.main()

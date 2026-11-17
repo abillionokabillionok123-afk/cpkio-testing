@@ -1,0 +1,70 @@
+"""Private, department-assigned question banks imported from highlighted DOCX files."""
+import hashlib,io,json,re,secrets,zipfile
+import xml.etree.ElementTree as ET
+W='{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+
+def initialize_test_banks(c):
+ c.executescript('''CREATE TABLE IF NOT EXISTS uploaded_test_banks(id TEXT PRIMARY KEY,department TEXT NOT NULL,name TEXT NOT NULL,version TEXT NOT NULL,bank TEXT NOT NULL,filename TEXT NOT NULL,data BLOB NOT NULL,size INTEGER NOT NULL,created INTEGER NOT NULL,created_by INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+ CREATE INDEX IF NOT EXISTS uploaded_tests_department ON uploaded_test_banks(department,active,created);''')
+
+def active_bank(c,department):
+ row=c.execute('SELECT id,department,name,version,bank FROM uploaded_test_banks WHERE department=? AND active=1 ORDER BY created DESC,id DESC LIMIT 1',(department,)).fetchone()
+ return dict(row,bank=json.loads(row['bank'])) if row else None
+
+def module_name(c,module):
+ row=c.execute('SELECT name FROM uploaded_test_banks WHERE id=?',(module,)).fetchone()
+ return row['name'] if row else module
+
+def select_questions(bank,previous_attempts=(),count=20):
+ ids=[q['id'] for q in bank['questions']];counts={qid:0 for qid in ids};previous=set()
+ for index,old in enumerate(previous_attempts):
+  seen={q['id'] for q in json.loads(old['questions']) if q['id'] in counts}
+  if index==0:previous=seen
+  for qid in seen:counts[qid]+=1
+ rng=secrets.SystemRandom();rng.shuffle(ids);ids.sort(key=lambda qid:(counts[qid]>0,qid in previous,counts[qid]))
+ chosen=ids[:count];rng.shuffle(chosen);return chosen
+
+def parse_docx(raw,filename):
+ try:
+  with zipfile.ZipFile(io.BytesIO(raw)) as z:
+   if len(z.infolist())>1000 or sum(i.file_size for i in z.infolist())>40*1024*1024:raise ValueError('Слишком большой распакованный документ')
+   xml=z.read('word/document.xml')
+  if len(xml)>10*1024*1024:raise ValueError('Слишком большой текст документа')
+  root=ET.fromstring(xml)
+ except (zipfile.BadZipFile,KeyError,ET.ParseError):raise ValueError('Не удалось прочитать DOCX. Сохраните документ в формате Word DOCX')
+ lines=[]
+ for p in root.iter(W+'p'):
+  chars=[]
+  for run in p.iter(W+'r'):
+   highlight=run.find(W+'rPr/'+W+'highlight');shade=run.find(W+'rPr/'+W+'shd')
+   yellow=(highlight is not None and highlight.get(W+'val')=='yellow') or (shade is not None and shade.get(W+'fill','').upper() in ('FFFF00','FFF200'))
+   for node in run:
+    if node.tag==W+'t':chars.extend((ch,yellow) for ch in node.text or '')
+    elif node.tag in (W+'br',W+'cr'):chars.append(('\n',False))
+  current=[]
+  for ch,marked in chars+[('\n',False)]:
+   if ch!='\n':current.append((ch,marked));continue
+   text=''.join(c for c,_ in current).strip();mark=any(m and not c.isspace() for c,m in current);current=[]
+   if text:lines.append((text,mark))
+ questions=[];prompt=[];current=None;digest=hashlib.sha256(raw).hexdigest()[:12]
+ for text,marked in lines:
+  match=re.match(r'^([АБВГДЕABCDEFабвгдеabcdef])[).]\s*(.+)$',text)
+  if match:
+   if current is None:
+    if not prompt:raise ValueError('Перед вариантами ответа отсутствует текст вопроса')
+    current=dict(id='UP-'+digest+'-'+str(len(questions)+1).zfill(3),question='\n'.join(prompt),options=[],answers=[]);questions.append(current);prompt=[]
+   index=len(current['options'])
+   if index>=6:raise ValueError('У вопроса больше шести вариантов ответа')
+   current['options'].append(dict(id='АБВГДЕ'[index],text=match[2]))
+   if marked:current['answers'].append('АБВГДЕ'[index])
+  else:
+   if current is not None:current=None
+   if not questions and re.match(r'^тест(?:ирование)?(?:\s|$)',text,re.I):continue
+   prompt.append(re.sub(r'^\d+[.)]\s*','',text))
+ if prompt:raise ValueError('В конце документа есть вопрос без вариантов ответа')
+ if not questions:raise ValueError('В документе не найдены вопросы с вариантами ответа')
+ if len(questions)>1000:raise ValueError('Допускается до 1000 вопросов в одном файле')
+ for i,q in enumerate(questions,1):
+  if len(q['options'])<2 or len(q['answers'])!=1:raise ValueError('Вопрос '+str(i)+': нужны варианты ответа и ровно один правильный ответ, выделенный жёлтым')
+  q['answer']=q.pop('answers')[0];q['criteria']='';q['source']=filename+' — загруженный администратором тест'
+ return dict(version='uploaded-docx-'+digest,questions=questions)
