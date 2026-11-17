@@ -360,3 +360,9 @@ body.module-hub-background>header .manager-icon-button:hover{background:rgba(255
 /* Readable service and learning-center signature. */
 header .corporate-label{font-size:15px;line-height:1.4;max-width:440px}
 @media(max-width:700px){header .corporate-label{font-size:12px;max-width:250px}}
+
+/* Administrator menu: account tools left, learning and testing right. */
+.manager-menu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:28px;align-items:start}
+.manager-menu-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+.manager-menu-column>button{width:100%;min-height:58px;text-align:left;line-height:1.5}
+@media(max-width:700px){.manager-menu{grid-template-columns:1fr;gap:24px}}
