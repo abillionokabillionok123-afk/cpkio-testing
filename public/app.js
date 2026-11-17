@@ -183,13 +183,13 @@ function mainModuleIcon(kind){
  const shapes=kind==='attestation'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='organizational-documents'?['M5 15V9h14l5 6h19v27H5Z','M12 23h24M12 30h18']:kind==='leaderboard'?['M15 5h18v12c0 8-4 13-9 13s-9-5-9-13Z','M15 9H7v6c0 7 4 10 10 10M33 9h8v6c0 7-4 10-10 10','M24 30v9M15 43h18M19 39h10']:kind==='qualification'?['M24 4 42 11v12c0 10-8 17-18 22C14 40 6 33 6 23V11Z','M15 24l6 6 12-13']:kind==='training'?['M24 12C18 7 10 7 5 9v28c6-2 13-2 19 3 6-5 13-5 19-3V9c-5-2-13-2-19 3Z','M24 12v28','M11 16h7M11 23h7M30 16h7M30 23h7']:['M31 37H9V5h30v24','M16 13h16M16 20h12','M24 28l4 4 7-8','M37 29l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z'];
  for(const d of shapes){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);svg.append(p);}return svg;
 }
-function attestationDevelopment(){title('Аттестация','получение Вами допуска к эксплуатации аттракционов и объектов');app.append(el('p','Раздел находится в стадии разработки.','card'),button('← На главную',()=>{location.hash='';},'quiet'));}
+function attestationDevelopment(){title('Аттестация','Получение допуска к эксплуатации аттракционов и объектов');app.append(el('p','Раздел находится в стадии разработки.','card'),button('← На главную',()=>{location.hash='';},'quiet'));}
 async function mainModules(){
  title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
  app.querySelector('.eyebrow')?.remove();
  app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
- for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['testing','Тестирование','Проверка знаний по вашей должности'],['attestation','Аттестация','получение Вами допуска к эксплуатации аттракционов и объектов']]){
+ for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['testing','Тестирование','Проверка знаний по вашей должности'],['attestation','Аттестация','Получение допуска к эксплуатации аттракционов и объектов']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
   icon.append(mainModuleIcon(id));card.append(icon,el('strong',name),el('span',description,'main-module-description'),el('span','Открыть модуль →','main-module-link'));grid.append(card);
   if(id!=='attestation'){const arrow=el('span',undefined,'main-module-path-arrow');arrow.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 32');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M4 16h38M30 5l12 11-12 11');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);arrow.append(svg);grid.append(arrow);}
