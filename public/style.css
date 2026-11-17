@@ -356,3 +356,7 @@ body.module-hub-background>header .manager-icon-button:hover{background:rgba(255
 .main-module-grid>.main-module-card{min-height:340px;padding:30px 22px}
 .main-module-grid>.main-module-card>strong{font-size:clamp(24px,2.4vw,32px)}
 @media(max-width:900px){.main-module-grid{grid-template-columns:minmax(0,1fr);gap:14px}.main-module-grid>.main-module-card{min-height:260px}.main-module-path-arrow{height:38px}.main-module-path-arrow svg{transform:rotate(90deg);width:38px;height:28px}}
+
+/* Readable service and learning-center signature. */
+header .corporate-label{font-size:15px;line-height:1.4;max-width:440px}
+@media(max-width:700px){header .corporate-label{font-size:12px;max-width:250px}}

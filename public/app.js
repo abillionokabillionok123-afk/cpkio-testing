@@ -187,7 +187,6 @@ function attestationDevelopment(){title('Аттестация','Получени
 async function mainModules(){
  title('Центр обучения сотрудников');document.body.classList.add('module-hub-background');app.classList.add('module-hub');
  app.querySelector('.eyebrow')?.remove();
- app.append(el('p','Выберите модуль для работы','muted hub-intro'));
  const grid=el('div',undefined,'main-module-grid');
  for(const [id,name,description]of [['training','Обучение','Учебные материалы и подготовка сотрудников'],['testing','Тестирование','Проверка знаний по вашей должности'],['attestation','Аттестация','Получение допуска к эксплуатации аттракционов и объектов']]){
   const card=button('',()=>{location.hash=id;},'main-module-card '+id),icon=el('span',undefined,'main-module-icon');
