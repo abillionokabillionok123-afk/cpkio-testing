@@ -12,11 +12,16 @@ function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.
 function title(t,sub){document.body.classList.remove('home-background','module-hub-background');app.classList.remove('module-selection','module-hub');stopTimer();app.replaceChildren(el('div','ОБУЧЕНИЕ И РАЗВИТИЕ','eyebrow'),el('h1',t));if(sub)app.append(el('p',sub,'muted'));}
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
+ const assigned=modules.filter(m=>m.positions.includes(auth.position));
+ if(auth.position==='cashier'||(assigned.length===1&&assigned[0].id.startsWith('uploaded-'))){
+  const selected=assigned.find(m=>m.id==='cashier-basics')||assigned[0];
+  if(selected)return questionnaireForm(selected.id);
+ }
  if(['mechanic','electrician'].includes(auth.position)){title('Назначаем тест', 'Система выбирает аттракцион случайно, без повторений до завершения всего набора.');return action(async()=>{attempt=await api('/api/start',{});renderAttempt();});}
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);app.classList.add('module-selection');app.querySelector('.eyebrow')?.remove();
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p',auth.position==='cashier'?'В билете 30 вопросов: 15 из основного банка (13 тестовых и 2 ситуации) и 15 по прайсу. Время — 10 минут. Ответы на ситуации проверяет руководитель. Неотправленные ответы после истечения времени получают 0 баллов.':auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const f=el('form',undefined,'card');f.append(el('p',auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null,opening=false;const choices=[];
  const submit=el('button','Продолжить →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
