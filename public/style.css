@@ -379,3 +379,11 @@ header .corporate-label{white-space:nowrap;max-width:none;flex-shrink:0}
 .service-test-content{padding:0 28px 28px;border-top:1px solid var(--line)}
 .service-test-form{max-width:620px;margin-top:28px}
 @media(max-width:700px){.service-test-group>summary{font-size:17px;padding:18px}.service-test-content{padding:0 18px 18px}}
+
+/* Learning path colors: red, yellow, green. */
+.main-module-card.training{border-top-color:#dc4545}
+.main-module-card.testing{border-top-color:#e6b800}
+.main-module-card.attestation{border-top-color:#249653}
+.main-module-card.training .main-module-icon{color:#b83232;background:#fcecec}
+.main-module-card.testing .main-module-icon{color:#876800;background:#fff7d6}
+.main-module-card.attestation .main-module-icon{color:#16763c;background:#e7f5eb}
