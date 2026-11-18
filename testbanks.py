@@ -22,10 +22,10 @@ def select_questions(bank,previous_attempts=(),count=20):
   if index==0:previous=seen
   for qid in seen:counts[qid]+=1
  rng=secrets.SystemRandom();rng.shuffle(ids);ids.sort(key=lambda qid:(counts[qid]>0,qid in previous,counts[qid]))
- if bank.get('selection',{}).get('gost'):
-  quota=bank['selection']['gost'];questions={q['id']:q for q in bank['questions']}
-  gost=[qid for qid in ids if 'ГОСТ' in questions[qid].get('section','').upper()];other=[qid for qid in ids if qid not in set(gost)]
-  if len(gost)<quota or len(other)<count-quota:raise ValueError('В банке недостаточно вопросов для билета: нужны 5 по ГОСТу и 15 из остальных разделов')
+ if bank.get('selection',{}).get('gost') or bank.get('selection',{}).get('electrical'):
+  quota=bank['selection'].get('gost') or bank['selection']['electrical'];topic='ГОСТ' if bank['selection'].get('gost') else 'ЭЛЕКТРОБЕЗОПАСНОСТ';questions={q['id']:q for q in bank['questions']}
+  gost=[qid for qid in ids if topic in questions[qid].get('section','').upper()];other=[qid for qid in ids if qid not in set(gost)]
+  if len(gost)<quota or len(other)<count-quota:raise ValueError('В банке недостаточно вопросов для билета: нужны 5 из обязательного раздела и 15 из остальных разделов')
   chosen=gost[:quota];sections=list({questions[qid].get('section','') for qid in other});rng.shuffle(sections)
   if len(sections)>count-quota:raise ValueError('Слишком много разделов для одного билета')
   for section in sections:chosen.append(next(qid for qid in other if questions[qid].get('section','')==section))

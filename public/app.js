@@ -13,7 +13,7 @@ function title(t,sub){document.body.classList.remove('home-background','module-h
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
  const assigned=modules.filter(m=>m.positions.includes(auth.position));
- if(['cashier','mechanic'].includes(auth.position)||(assigned.length===1&&assigned[0].id.startsWith('uploaded-'))){
+ if(['cashier','mechanic','electrician'].includes(auth.position)||(assigned.length===1&&assigned[0].id.startsWith('uploaded-'))){
   const selected=assigned.find(m=>m.id==='cashier-basics')||assigned[0];
   if(selected)return questionnaireForm(selected.id);
  }
@@ -198,7 +198,7 @@ async function mainModules(){
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
 function canManageDocuments(){const surname=auth.user?.profile.surname||auth.user?.name?.trim().split(/\s+/)[0]||'';return auth.role==='admin'&&['стрельников','петросян','исалиева','зиборова','еркин'].includes(surname.normalize('NFKC').trim().toLocaleLowerCase('ru'));}
-function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id.startsWith('uploaded-');}
+function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id==='electrician-combined'||id.startsWith('uploaded-');}
 function trainingAudienceIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
