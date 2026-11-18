@@ -136,6 +136,24 @@ class CashierTests(unittest.TestCase):
   staff=self.employee('Механик',position='mechanic',department='Служба эксплуатации');a=self.req('/api/start',{},staff)[1];self.assertEqual(a['attraction'],bank['id'])
   with app.db() as c:qs=json.loads(c.execute('SELECT questions FROM attempts WHERE id=?',(a['id'],)).fetchone()['questions'])
   self.assertEqual(sum('ГОСТ' in q['section'].upper() for q in qs),5)
+ def test_word_protocol_permissions_snapshot_and_date(self):
+  import io,zipfile,xml.etree.ElementTree as ET
+  staff=self.employee('Протокол',position='cashier',department='Служба кассиров');manager=self.employee('Стрельников');a=self.start(staff);url='/api/admin/protocol/'+a['id']
+  self.assertEqual(self.req(url,session=staff)[0],403);self.assertEqual(self.req(url)[0],403);self.assertEqual(self.req(url,session=manager)[0],400)
+  bank={q['id']:q for q in app.CASHIER['questions']};q=a['question'];self.req('/api/answer',dict(attempt=a['id'],question=q['id'],answer=bank[q['id']]['answer']),staff)
+  self.req('/api/finish',dict(attempt=a['id']),staff)
+  with app.db() as c:
+   c.execute('UPDATE attempts SET started=?,finished=? WHERE id=?',(1794891600,1794891743,a['id']))
+   c.execute('UPDATE account_users SET profile=? WHERE id=?',(json.dumps({'dept':'Дирекция'}),staff['uid']))
+  status,raw,headers=self.req(url,session=manager);self.assertEqual(status,200);self.assertIn('application/vnd.openxmlformats',headers['Content-Type']);self.assertIn('attachment;',headers['Content-Disposition'])
+  with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+   root=ET.fromstring(archive.read('word/document.xml'));text='\n'.join(n.text or '' for n in root.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))
+   self.assertIn('Структурное подразделение: Служба кассиров',text);self.assertNotIn('Дирекция',text)
+   for expected in ['Протокол Тест Тестович','Количество вопросов: 20','Правильных ответов: 1','Неправильных ответов: 0','Без ответа: 19','Затраченное время: 2 мин 23 сек','Дата формирования протокола: 17.11.2026','Ответ сотрудника:','Правильный ответ:']:self.assertIn(expected,text)
+   self.assertEqual(text.count('Правильный ответ:'),20)
+   from datetime import datetime,timezone
+   stamp=datetime.fromtimestamp(1794891743,timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ');self.assertIn(stamp,archive.read('docProps/core.xml').decode())
+  self.assertEqual(self.req('/api/admin/protocol/missing',session=manager)[0],404)
  def test_highlighted_import_matches_supplied_answers(self):
   from testbanks import parse_docx
   imported=parse_docx((app.ROOT/'sources'/'cashier-test.docx').read_bytes(),'Тест_Кассиры.docx')

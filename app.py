@@ -438,6 +438,17 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             self.require(True)
             with db() as c: rows=c.execute('SELECT * FROM attempts ORDER BY started DESC LIMIT 1000').fetchall()
             return self.send([dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=test_module_name(a['attraction']),started=a['started'],finished=a['finished'],version=a['version'],**timing(a),**(summary(a) if a['finished'] else {})) for a in rows])
+        if path.startswith('/api/admin/protocol/'):
+            self.require(True);aid=path.rsplit('/',1)[1]
+            with db() as c:
+                a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
+                if not a:raise KeyError()
+                user=c.execute('SELECT profile FROM account_users WHERE id=?',(a['user_id'],)).fetchone() if a['user_id'] else None
+            if not a['finished']:return self.send({'error':'Протокол доступен после завершения тестирования'},400)
+            from protocols import build_protocol
+            profile=json.loads(user['profile']) if user else {}
+            data=build_protocol(a,test_module_name(a['attraction']),summary(a),profile.get('dept',''),POSITIONS.get(a['position'],a['position']))
+            return self.send(data,content_type=CONSENT_MIME,download='Протокол тестирования '+a['employee']+'.docx')
         if path.startswith('/api/admin/attempt/'):
             self.require(True); aid=path.rsplit('/',1)[1]
             with db() as c: a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
