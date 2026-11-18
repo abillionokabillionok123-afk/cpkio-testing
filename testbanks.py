@@ -68,3 +68,25 @@ def parse_docx(raw,filename):
   if len(q['options'])<2 or len(q['answers'])!=1:raise ValueError('Вопрос '+str(i)+': нужны варианты ответа и ровно один правильный ответ, выделенный жёлтым')
   q['answer']=q.pop('answers')[0];q['criteria']='';q['source']=filename+' — загруженный администратором тест'
  return dict(version='uploaded-docx-'+digest,questions=questions)
+
+
+def export_docx(title,bank):
+ from xml.sax.saxutils import escape
+ paragraphs=[]
+ def paragraph(text,highlight=False):
+  properties='<w:rPr><w:highlight w:val="yellow"/></w:rPr>' if highlight else ''
+  # Line breaks preserve multiline options without changing their wording.
+  runs='<w:br/>'.join('<w:t xml:space="preserve">'+escape(line)+'</w:t>' for line in str(text).split('\n'))
+  paragraphs.append('<w:p><w:r>'+properties+runs+'</w:r></w:p>')
+ paragraph(title)
+ for index,q in enumerate(bank['questions'],1):
+  paragraph(str(index)+'. '+q['question'])
+  for option in q.get('options',[]):paragraph(option['id']+') '+option['text'],option['id']==q.get('answer'))
+  if not q.get('options'):paragraph('Критерии ответа: '+str(q.get('criteria','')))
+ document='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+''.join(paragraphs)+'<w:sectPr/></w:body></w:document>'
+ output=io.BytesIO()
+ with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
+  archive.writestr('[Content_Types].xml','<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+  archive.writestr('_rels/.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+  archive.writestr('word/document.xml',document)
+ return output.getvalue()

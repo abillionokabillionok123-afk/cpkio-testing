@@ -95,6 +95,17 @@ class CashierTests(unittest.TestCase):
   active=[m for m in self.req('/api/admin/test-banks',session=manager)[1]['banks'] if m['active']];self.assertEqual([m['id'] for m in active],[replacement['id']])
   for topic,attraction in [('organizational','organization'),('safe-operation','drop-tower')]:
    data=dict(topic=topic,attraction=attraction,audience='general',filename='test.pdf',title='Документ',data=base64.b64encode(b'%PDF-test').decode());self.assertEqual(self.req('/api/admin/training-materials/upload',data,manager)[0],200)
+ def test_service_files_are_private_and_downloadable(self):
+  manager=self.employee('Еркин');staff=self.employee('Сотрудник')
+  status,data,_=self.req('/api/admin/test-banks',session=manager);self.assertEqual(status,200)
+  self.assertEqual(data['departments'],list(app.TEST_SERVICES))
+  self.assertEqual({r['department'] for r in data['builtins']},set(app.TEST_SERVICES))
+  import io,zipfile,xml.etree.ElementTree as ET
+  for file in data['builtins']:
+   self.assertEqual(self.req(file['download'],session=staff)[0],403)
+   status,raw,headers=self.req(file['download'],session=manager);self.assertEqual(status,200)
+   with zipfile.ZipFile(io.BytesIO(raw)) as archive:ET.fromstring(archive.read('word/document.xml'))
+  self.assertEqual(self.req('/api/admin/test-banks/builtin/unknown',session=manager)[0],404)
  def test_highlighted_import_matches_supplied_answers(self):
   from testbanks import parse_docx
   imported=parse_docx((app.ROOT/'sources'/'cashier-test.docx').read_bytes(),'Тест_Кассиры.docx')

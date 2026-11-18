@@ -48,6 +48,17 @@ def test_module_name(module):
     from testbanks import module_name
     with db() as c:return module_name(c,module)
 
+TEST_SERVICES = {'Служба эксплуатации':'mechanic','Служба энергетики':'electrician','Служба сервиса':'operator','Служба кассиров':'cashier'}
+
+def builtin_test_files():
+    files=[]
+    for department,position in TEST_SERVICES.items():
+        for key,module in MODULES.items():
+            if position not in available_positions(key):continue
+            bank=bank_for(key,position)
+            files.append(dict(id=key+'--'+position,department=department,name=module['name'],filename=key+'-'+position+'.docx',questions=len(bank['questions']),builtin=True,download='/api/admin/test-banks/builtin/'+key+'--'+position))
+    return files
+
 def is_uploaded_test(module):return module.startswith('uploaded-')
 def is_question_bank_test(module):return module=='cashier-basics' or is_uploaded_test(module)
 
@@ -330,9 +341,18 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             return self.send({'ok':True,'bank':BANK['version'],'modules':len(MODULES),'storage':'postgresql' if os.environ.get('DATABASE_URL') else 'sqlite'})
         if path=='/api/admin/test-banks':
             self.require_document_admin()
-            from questionnaire import DEPARTMENTS
             with db() as c:rows=c.execute('SELECT id,department,name,filename,size,created,active,bank FROM uploaded_test_banks ORDER BY created DESC,id DESC').fetchall()
-            return self.send(dict(departments=DEPARTMENTS,banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(json.loads(r['bank'])['questions'])) for r in rows]))
+            return self.send(dict(departments=list(TEST_SERVICES),builtins=builtin_test_files(),banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(json.loads(r['bank'])['questions'])) for r in rows]))
+        if path.startswith('/api/admin/test-banks/builtin/'):
+            self.require_document_admin();key=path.rsplit('/',1)[1]
+            entry=next((item for item in builtin_test_files() if item['id']==key),None)
+            if not entry:raise KeyError()
+            module,position=key.split('--')
+            if module=='cashier-basics':data=(ROOT/'sources'/'cashier-test.docx').read_bytes()
+            else:
+                from testbanks import export_docx
+                data=export_docx(entry['name'],bank_for(module,position))
+            return self.send(data,content_type=CONSENT_MIME,download=entry['filename'])
         if path.startswith('/api/admin/test-banks/source/'):
             self.require_document_admin();key=path.rsplit('/',1)[1]
             with db() as c:row=c.execute('SELECT filename,data FROM uploaded_test_banks WHERE id=?',(key,)).fetchone()
@@ -464,9 +484,8 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
         s=self.require(mutation=True)
         if path=='/api/admin/test-banks/upload':
             session=self.require_document_admin(mutation=True)
-            from questionnaire import DEPARTMENTS
             department=p.get('department');filename=p.get('filename');name=p.get('name','');encoded=p.get('data')
-            if department not in DEPARTMENTS:raise ValueError('Выберите службу из списка')
+            if department not in TEST_SERVICES:raise ValueError('Выберите службу из списка')
             if not isinstance(filename,str) or not filename.lower().endswith('.docx') or len(filename)>200 or '/' in filename or chr(92) in filename:raise ValueError('Загрузите тест в формате DOCX')
             if not isinstance(name,str) or len(name)>200 or not isinstance(encoded,str):raise ValueError('Укажите название теста и файл')
             try:raw=base64.b64decode(encoded,validate=True)

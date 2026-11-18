@@ -144,13 +144,20 @@ async function appendLearningLeaderboard(parent){
 
 async function manageTestBanks(){
  const data=await api('/api/admin/test-banks');accountPage('Тесты, загруженные для прохождения сотрудниками');app.append(button('← Кабинет руководителя',managerCabinet,'quiet'));
- const source=el('a','Исходный перечень вопросов кассиров · Word','button quiet');source.href='/api/admin/cashier-source';source.download='Тест_Кассиры.docx';app.append(source);
- const card=el('section',undefined,'card account-form'),form=el('form'),label=el('label','Служба / подразделение'),department=el('select');department.id='test-bank-department';label.htmlFor=department.id;department.required=true;
- for(const name of data.departments){const option=el('option',name);option.value=name;department.append(option);}form.append(label,department);
- const name=input(form,'Название теста (необязательно)','text','test-bank-name');name.required=false;name.maxLength=200;
- const fileLabel=el('label','Файл с тестом'),file=el('input');file.type='file';file.id='test-bank-file';fileLabel.htmlFor=file.id;file.required=true;file.accept='.docx';const submit=el('button','Загрузить и назначить тест','full');submit.type='submit';
- form.append(fileLabel,file,el('p','DOCX до 20 МБ. Каждый вопрос должен содержать варианты ответа; ровно один правильный ответ выделите жёлтым. Новая загрузка заменит активный тест выбранной службы для новых попыток.','fine'),submit);card.append(form);app.append(card);
- form.onsubmit=e=>{e.preventDefault();action(async()=>{const chosen=file.files[0];if(!chosen||!chosen.size||chosen.size>20*1024*1024)throw Error('Выберите файл DOCX до 20 МБ');const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(chosen);});const result=await api('/api/admin/test-banks/upload',{department:department.value,name:name.value,filename:chosen.name,data:encoded});await manageTestBanks();accountNotice(app,'Тест назначен. В банке: '+result.questions+' вопросов; в одной попытке: '+result.ticket_count+'.');},submit);};
- const list=el('section',undefined,'card account-results');list.append(el('h2','Загруженные тесты'));if(!data.banks.length)list.append(el('p','Назначенных тестов пока нет. Для кассиров доступен исходный тест из 29 вопросов.','muted'));
- for(const bank of data.banks){const item=el('article',undefined,'training-material-file'),link=el('a','Скачать исходный файл','button quiet');link.href='/api/admin/test-banks/source/'+bank.id;link.download=bank.filename;item.append(el('h3',bank.name),el('p',bank.department+' · '+bank.questions+' вопросов · '+(bank.active?'Используется сотрудниками':'Предыдущая версия'),'fine'),el('p',bank.filename+' · '+accountDate(bank.created),'fine'),link);list.append(item);}app.append(list);
+ const groups=[['Служба эксплуатации','Тесты для службы эксплуатации'],['Служба энергетики','Тесты для службы энергетики'],['Служба сервиса','Тесты для службы сервиса'],['Служба кассиров','Тесты для службы кассиров']];
+ const list=el('div',undefined,'service-test-list');
+ for(const [department,title]of groups){
+  const section=el('details',undefined,'card service-test-group'),heading=el('summary',title),body=el('div',undefined,'service-test-content');section.append(heading,body);
+  const uploaded=data.banks.filter(b=>b.department===department),active=uploaded.some(b=>b.active),builtins=(data.builtins||[]).filter(b=>b.department===department);
+  for(const bank of [...builtins,...uploaded]){
+   const item=el('article',undefined,'training-material-file'),link=el('a','Скачать файл с тестом · Word','button quiet');link.href=bank.download||'/api/admin/test-banks/source/'+bank.id;link.download=bank.filename;
+   item.append(el('h3',bank.name),el('p',bank.questions+' вопросов · '+(bank.builtin?(active?'Базовый перечень (заменён)':'Используется сотрудниками'):(bank.active?'Используется сотрудниками':'Предыдущая версия')),'fine'),link);body.append(item);
+  }
+  if(!uploaded.length&&!builtins.length)body.append(el('p','Тесты пока не загружены.','muted'));
+  const form=el('form',undefined,'service-test-form');form.append(el('h3',uploaded.length||builtins.length?'Заменить файл с тестом':'Загрузить файл с тестом'));
+  const name=input(form,'Название теста (необязательно)','text','service-test-name-'+groups.findIndex(g=>g[0]===department));name.required=false;name.maxLength=200;
+  const fileLabel=el('label','Файл с тестом'),file=el('input');file.type='file';file.id='service-test-file-'+groups.findIndex(g=>g[0]===department);fileLabel.htmlFor=file.id;file.required=true;file.accept='.docx';const submit=el('button',uploaded.length||builtins.length?'Заменить тест':'Загрузить тест','full');submit.type='submit';
+  form.append(fileLabel,file,el('p','DOCX до 20 МБ. Один правильный ответ в каждом вопросе выделите жёлтым. Новый файл будет использоваться для новых попыток сотрудников этой службы.','fine'),submit);
+  form.onsubmit=e=>{e.preventDefault();action(async()=>{const chosen=file.files[0];if(!chosen||!chosen.size||chosen.size>20*1024*1024)throw Error('Выберите файл DOCX до 20 МБ');const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(chosen);});const result=await api('/api/admin/test-banks/upload',{department,name:name.value,filename:chosen.name,data:encoded});await manageTestBanks();const target=app.querySelectorAll('.service-test-group')[groups.findIndex(g=>g[0]===department)];if(target)target.open=true;accountNotice(app,'Тест заменён. В банке: '+result.questions+' вопросов; в одной попытке: '+result.ticket_count+'.');},submit);};body.append(form);list.append(section);
+ }app.append(list);
 }

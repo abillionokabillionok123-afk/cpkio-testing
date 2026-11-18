@@ -369,3 +369,13 @@ header .corporate-label{font-size:15px;line-height:1.4;max-width:440px}
 
 header .corporate-label{white-space:nowrap;max-width:none;flex-shrink:0}
 @media(max-width:700px){header .corporate-label{font-size:clamp(9px,2.3vw,12px);white-space:nowrap;max-width:none}}
+
+.service-test-list{display:flex;flex-direction:column;gap:16px;margin-top:24px}
+.service-test-group{padding:0;overflow:hidden}
+.service-test-group>summary{display:flex;align-items:center;gap:16px;padding:24px 28px;cursor:pointer;list-style:none;font-size:20px;font-weight:600;color:var(--green)}
+.service-test-group>summary::-webkit-details-marker{display:none}
+.service-test-group>summary::before{content:'+';font-size:28px;font-weight:400;width:24px;flex:0 0 24px;text-align:center}
+.service-test-group[open]>summary::before{content:'−'}
+.service-test-content{padding:0 28px 28px;border-top:1px solid var(--line)}
+.service-test-form{max-width:620px;margin-top:28px}
+@media(max-width:700px){.service-test-group>summary{font-size:17px;padding:18px}.service-test-content{padding:0 18px 18px}}
