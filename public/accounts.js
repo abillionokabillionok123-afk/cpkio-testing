@@ -61,7 +61,7 @@ async function accountProfile(required=false,done=personalCabinet){
 async function personalCabinet(){
  auth=await api('/api/me');if(!auth.user)return accountLogin();if(auth.role==='employee'&&!auth.user.questionnaireComplete)return accountCompleteQuestionnaire(personalCabinet);accountPage('Личный кабинет','Здравствуйте, '+auth.user.name+'!');const card=el('section',undefined,'card account-profile'),p=auth.user.profile;card.append(el('h2',auth.user.name),el('p',[p.position,p.dept].filter(Boolean).join(' · ')),el('p','Логин: '+auth.user.username,'fine'),button('Мои данные',()=>accountProfile(),'quiet'),button('Моя анкета',accountQuestionnaire,'quiet'),button('Изменить пароль',()=>accountPassword(auth.user),'quiet'));
  if(auth.role==='admin')card.append(button('Кабинет руководителя',managerCabinet,'quiet'));
- card.append(button('Пройти тестирование',()=>{location.href='/#testing';},'quiet'),button('Учебные материалы',()=>{location.href='/#training';},'quiet'));app.append(card);
+ card.append(button('Пройти тестирование',()=>{location.href='/#testing';},'quiet'),button('Учебные материалы',()=>{location.href='/#training';},'quiet'),button('Выйти из профиля',async()=>{await api('/api/logout',{});stopTimer();auth={};attempt=null;location.href='/';},'quiet'));app.append(card);
  await appendNotificationPreferences(app);
  const results=await api('/api/account/results');appendAccountResults(app,results);
  if(!(auth.role==='employee'&&auth.user.profile.dept==='Служба кассиров')){const studies=await api('/api/account/documentation-studies');appendDocumentationStudies(app,studies,false);}
