@@ -20,10 +20,12 @@ CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 LAGUNA = json.loads((ROOT / 'laguna.json').read_text())
 CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 CASHIER_FULL = CASHIER
+MECHANIC = json.loads((ROOT / 'mechanic-combined.json').read_text())
 
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
 MODULES = {
+    'mechanic-combined': dict(name='Единый тест для механиков', bank=MECHANIC),
     'laguna': dict(name='Ледовый каток Лагуна', bank=LAGUNA),
     'cleaner-basics': dict(name='Стандарты работы уборщика территории', bank=CLEANER),
     'drop-tower': dict(name='Башня падения', bank=TOWER_BANKS['operator']),
@@ -60,16 +62,18 @@ def builtin_test_files():
     return files
 
 def is_uploaded_test(module):return module.startswith('uploaded-')
-def is_question_bank_test(module):return module=='cashier-basics' or is_uploaded_test(module)
+def is_question_bank_test(module):return module in ('cashier-basics','mechanic-combined') or is_uploaded_test(module)
 
 def available_positions(attraction):
+    if attraction == 'mechanic-combined': return ['mechanic']
     if attraction == 'cleaner-basics': return ['cleaner']
     if attraction == 'cashier-basics': return ['cashier']
-    return ['operator', 'mechanic', 'electrician'] if attraction in TECHNICAL_BY_ATTRACTION else ['operator']
+    return ['operator', 'electrician'] if attraction in TECHNICAL_BY_ATTRACTION else ['operator']
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
+    if attraction == 'mechanic-combined':return MECHANIC
     if position == 'cleaner': return CLEANER
     if position == 'cashier': return CASHIER_FULL
     return MODULES[attraction]['bank'] if position == 'operator' else TECHNICAL_BY_ATTRACTION[attraction][position]
@@ -167,7 +171,7 @@ def ticket(attraction='seventh-heaven', position='operator', previous_attempts=(
         opened=[q['id'] for q in bank['questions'] if not q['options']]
         rng=secrets.SystemRandom()
         return rng.sample(closed,len(closed))+rng.sample(opened,len(opened))
-    if attraction == 'cashier-basics':return select_questions(bank_for(attraction,position),previous_attempts)
+    if attraction in ('cashier-basics','mechanic-combined'):return select_questions(bank_for(attraction,position),previous_attempts)
     if attraction == 'cleaner-basics':
         return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], 15)
     if attraction == 'initial-operator':
@@ -348,7 +352,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             entry=next((item for item in builtin_test_files() if item['id']==key),None)
             if not entry:raise KeyError()
             module,position=key.split('--')
-            if module=='cashier-basics':data=(ROOT/'sources'/'cashier-test.docx').read_bytes()
+            if module in ('cashier-basics','mechanic-combined'):data=(ROOT/'sources'/('mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
             else:
                 from testbanks import export_docx
                 data=export_docx(entry['name'],bank_for(module,position))
@@ -373,7 +377,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 if loaded:
                     bank=loaded['bank'];positions=['operator','mechanic','electrician','cashier']
                     return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=TEST_SECONDS,ticket_count=min(20,len(bank['questions'])),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
-            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=20 if k=='cashier-basics' else 20 if k=='laguna' else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics'])
+            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=20 if k in ('cashier-basics','mechanic-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics'])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/accounts.js','/module-laguna.jpg','/module-seventh-heaven.jpg','/module-drop-tower.jpg','/module-russian-coaster.jpg','/module-mill.jpg','/module-initial-operator.jpg','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
@@ -458,6 +462,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             result.update(summary(a))
         else:
             result['question']=public_question(qs[len(answers)])
+            result['question']['test_source']=qs[len(answers)].get('section') or test_module_name(a['attraction'])
         return result
 
     def do_POST(self):
@@ -491,7 +496,11 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             try:raw=base64.b64decode(encoded,validate=True)
             except (ValueError,TypeError):raise ValueError('Не удалось прочитать файл')
             if not raw or len(raw)>TRAINING_MAX_BYTES:raise ValueError('Размер файла: до 20 МБ')
-            bank=parse_docx(raw,filename);key='uploaded-'+secrets.token_hex(12)
+            bank=parse_docx(raw,filename)
+            if department=='Служба эксплуатации':
+                bank['selection']={'gost':5,'all_sections':True}
+                select_questions(bank)
+            key='uploaded-'+secrets.token_hex(12)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE');c.execute('UPDATE uploaded_test_banks SET active=0 WHERE department=?',(department,))
                 c.execute('INSERT INTO uploaded_test_banks(id,department,name,version,bank,filename,data,size,created,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',(key,department,name.strip() or 'Тестирование · '+department,bank['version'],json.dumps(bank,ensure_ascii=False),filename,raw,len(raw),int(time.time()),session['user_id']))
@@ -552,8 +561,9 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 if questionnaire is None and json.loads(s['profile']).get('guest'):questionnaire={}
                 if questionnaire is None:raise ValueError('Заполните анкету при регистрации в личном кабинете')
                 loaded=active_bank(c,json.loads(s['profile']).get('dept',''))
-                technical=not loaded and s['position'] in ('mechanic','electrician');cycle=None
+                technical=not loaded and s['position']=='electrician';cycle=None
                 if loaded:attraction=loaded['id']
+                elif s['position']=='mechanic':attraction='mechanic-combined'
                 elif technical:
                     available=[key for key in MODULES if s['position'] in available_positions(key) and key!='cleaner-basics']
                     last=c.execute('SELECT * FROM technical_assignments WHERE user_id=? AND position=? ORDER BY id DESC LIMIT 1',(s['user_id'],s['position'])).fetchone();cycle=last['cycle'] if last else 1

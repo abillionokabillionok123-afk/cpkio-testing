@@ -387,3 +387,5 @@ header .corporate-label{white-space:nowrap;max-width:none;flex-shrink:0}
 .main-module-card.training .main-module-icon{color:#b83232;background:#fcecec}
 .main-module-card.testing .main-module-icon{color:#876800;background:#fff7d6}
 .main-module-card.attestation .main-module-icon{color:#16763c;background:#e7f5eb}
+
+.question-source{margin:0 0 22px;font-size:13px;line-height:1.5}

@@ -22,7 +22,16 @@ def select_questions(bank,previous_attempts=(),count=20):
   if index==0:previous=seen
   for qid in seen:counts[qid]+=1
  rng=secrets.SystemRandom();rng.shuffle(ids);ids.sort(key=lambda qid:(counts[qid]>0,qid in previous,counts[qid]))
- chosen=ids[:count];rng.shuffle(chosen);return chosen
+ if bank.get('selection',{}).get('gost'):
+  quota=bank['selection']['gost'];questions={q['id']:q for q in bank['questions']}
+  gost=[qid for qid in ids if 'ГОСТ' in questions[qid].get('section','').upper()];other=[qid for qid in ids if qid not in set(gost)]
+  if len(gost)<quota or len(other)<count-quota:raise ValueError('В банке недостаточно вопросов для билета: нужны 5 по ГОСТу и 15 из остальных разделов')
+  chosen=gost[:quota];sections=list({questions[qid].get('section','') for qid in other});rng.shuffle(sections)
+  if len(sections)>count-quota:raise ValueError('Слишком много разделов для одного билета')
+  for section in sections:chosen.append(next(qid for qid in other if questions[qid].get('section','')==section))
+  chosen.extend(qid for qid in other if qid not in chosen and len(chosen)<count)
+ else:chosen=ids[:count]
+ rng.shuffle(chosen);return chosen
 
 def parse_docx(raw,filename):
  try:
@@ -46,13 +55,16 @@ def parse_docx(raw,filename):
    if ch!='\n':current.append((ch,marked));continue
    text=''.join(c for c,_ in current).strip();mark=any(m and not c.isspace() for c,m in current);current=[]
    if text:lines.append((text,mark))
- questions=[];prompt=[];current=None;digest=hashlib.sha256(raw).hexdigest()[:12]
+ questions=[];prompt=[];current=None;section='';digest=hashlib.sha256(raw).hexdigest()[:12]
  for text,marked in lines:
+  if re.match(r'^тест(?:ирование)?(?:[.\s:]|$)',text,re.I):
+   if prompt:raise ValueError('Перед разделом есть вопрос без вариантов ответа')
+   section=text;current=None;continue
   match=re.match(r'^([АБВГДЕABCDEFабвгдеabcdef])[).]\s*(.+)$',text)
   if match:
    if current is None:
     if not prompt:raise ValueError('Перед вариантами ответа отсутствует текст вопроса')
-    current=dict(id='UP-'+digest+'-'+str(len(questions)+1).zfill(3),question='\n'.join(prompt),options=[],answers=[]);questions.append(current);prompt=[]
+    current=dict(id='UP-'+digest+'-'+str(len(questions)+1).zfill(3),question='\n'.join(prompt),options=[],answers=[],section=section);questions.append(current);prompt=[]
    index=len(current['options'])
    if index>=6:raise ValueError('У вопроса больше шести вариантов ответа')
    current['options'].append(dict(id='АБВГДЕ'[index],text=match[2]))

@@ -106,6 +106,36 @@ class CashierTests(unittest.TestCase):
    status,raw,headers=self.req(file['download'],session=manager);self.assertEqual(status,200)
    with zipfile.ZipFile(io.BytesIO(raw)) as archive:ET.fromstring(archive.read('word/document.xml'))
   self.assertEqual(self.req('/api/admin/test-banks/builtin/unknown',session=manager)[0],404)
+ def test_combined_mechanic_bank_source_and_section_quota(self):
+  from testbanks import parse_docx
+  raw=(app.ROOT/'sources'/'mechanic-test.docx').read_bytes();imported=parse_docx(raw,'ТЕСТ_Эксплуатация.docx')
+  self.assertEqual(imported['questions'],app.MECHANIC['questions']);self.assertEqual(len(imported['questions']),119)
+  self.assertNotIn('Акт технического состояния оформляется:',[q['question'] for q in imported['questions']])
+  self.assertEqual(len({q['section'] for q in imported['questions']}),7)
+  s=self.employee('Механик',position='mechanic',department='Служба эксплуатации')
+  modules=self.req('/api/modules',session=s)[1];self.assertEqual([m['id'] for m in modules if 'mechanic' in m['positions']],['mechanic-combined'])
+  a=self.req('/api/start',{},s)[1];self.assertEqual((a['attraction'],a['total'],a['position']),('mechanic-combined',20,'mechanic'));self.assertLessEqual(a['remaining'],600);self.assertGreater(a['remaining'],590)
+  self.assertTrue(a['question']['test_source']);self.assertNotIn('answer',a['question'])
+  with app.db() as c:qs=json.loads(c.execute('SELECT questions FROM attempts WHERE id=?',(a['id'],)).fetchone()['questions'])
+  self.assertEqual(sum('ГОСТ' in q['section'].upper() for q in qs),5);self.assertEqual(len({q['section'] for q in qs}),7)
+  first={q['id'] for q in qs};self.assertEqual(self.req('/api/finish',{'attempt':a['id']},s)[0],200)
+  b=self.req('/api/start',{},s)[1];self.assertFalse(first.intersection(self.ids(b['id'])))
+  manager=self.employee('Стрельников');files=self.req('/api/admin/test-banks',session=manager)[1]['builtins'];self.assertEqual(len([f for f in files if f['department']=='Служба эксплуатации']),1)
+  file=next(f for f in files if f['department']=='Служба эксплуатации');self.assertEqual(self.req(file['download'],session=manager)[1],raw)
+ def test_mechanic_selection_rotation_and_replacement_validation(self):
+  from testbanks import select_questions
+  history=[];previous=set()
+  for i in range(20):
+   ids=select_questions(app.MECHANIC,history);qs=[q for q in app.MECHANIC['questions'] if q['id'] in ids]
+   self.assertEqual((len(ids),len(set(ids))),(20,20));self.assertEqual(sum('ГОСТ' in q['section'].upper() for q in qs),5);self.assertEqual(len({q['section'] for q in qs}),7)
+   if i<5:self.assertFalse(previous.intersection(ids))
+   previous=set(ids);history.insert(0,{'questions':json.dumps(qs)})
+  manager=self.employee('Еркин');payload=dict(department='Служба эксплуатации',filename='ТЕСТ.docx',name='Механики',data=base64.b64encode((app.ROOT/'sources'/'cashier-test.docx').read_bytes()).decode())
+  self.assertEqual(self.req('/api/admin/test-banks/upload',payload,manager)[0],400)
+  payload['data']=base64.b64encode((app.ROOT/'sources'/'mechanic-test.docx').read_bytes()).decode();status,bank,_=self.req('/api/admin/test-banks/upload',payload,manager);self.assertEqual(status,201)
+  staff=self.employee('Механик',position='mechanic',department='Служба эксплуатации');a=self.req('/api/start',{},staff)[1];self.assertEqual(a['attraction'],bank['id'])
+  with app.db() as c:qs=json.loads(c.execute('SELECT questions FROM attempts WHERE id=?',(a['id'],)).fetchone()['questions'])
+  self.assertEqual(sum('ГОСТ' in q['section'].upper() for q in qs),5)
  def test_highlighted_import_matches_supplied_answers(self):
   from testbanks import parse_docx
   imported=parse_docx((app.ROOT/'sources'/'cashier-test.docx').read_bytes(),'Тест_Кассиры.docx')

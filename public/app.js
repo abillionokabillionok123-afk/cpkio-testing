@@ -13,7 +13,7 @@ function title(t,sub){document.body.classList.remove('home-background','module-h
 function input(form,label,type,name){const id='field-'+name;const l=el('label',label);l.htmlFor=id;const i=el('input');i.id=id;i.name=name;i.type=type;i.required=true;i.maxLength=100;form.append(l,i);return i;}
 function chooseModule(){
  const assigned=modules.filter(m=>m.positions.includes(auth.position));
- if(auth.position==='cashier'||(assigned.length===1&&assigned[0].id.startsWith('uploaded-'))){
+ if(['cashier','mechanic'].includes(auth.position)||(assigned.length===1&&assigned[0].id.startsWith('uploaded-'))){
   const selected=assigned.find(m=>m.id==='cashier-basics')||assigned[0];
   if(selected)return questionnaireForm(selected.id);
  }
@@ -94,7 +94,7 @@ function optionPhoto(option){
 function renderAttempt(){
  app.classList.remove('module-selection');
  document.body.classList.remove('home-background');stopTimer();if(attempt.finished)return result();app.innerHTML='';const wrap=el('section',undefined,'test-wrap');const top=el('div',undefined,'test-top');top.append(el('span',attempt.attraction_name+' · Проверка знаний'),el('span',`${attempt.answered+1} из ${attempt.total}`));const progress=el('div',undefined,'progress'),fill=el('span');fill.style.width=(attempt.answered/attempt.total*100)+'%';progress.append(fill);
- const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));questionImage(card,q);let answerBox;
+ const card=el('form',undefined,'card'),q=attempt.question;card.append(el('span',q.options.length?'Выберите один ответ':'Практическая ситуация','pill'),el('h2',q.question,'question'));if(q.test_source)card.append(el('p','Источник: '+q.test_source,'fine question-source'));questionImage(card,q);let answerBox;
  if(q.options.length){for(const o of q.options){const label=el('label',undefined,'option'),radio=el('input');radio.type='radio';radio.name='answer';radio.value=o.id;radio.required=true;const copy=el('span',undefined,'option-copy');copy.append(el('span',o.text));const photo=optionPhoto(o);if(photo)copy.append(photo);label.append(radio,el('b',o.id),copy);card.append(label);}}
  else{const label=el('label','Ваши действия');label.htmlFor='free-answer';answerBox=el('textarea');answerBox.id='free-answer';answerBox.maxLength=4000;answerBox.required=true;answerBox.placeholder='Опишите действия своими словами…';card.append(label,answerBox,el('p','Ответ проверит руководитель по критериям банка вопросов.','fine'));}
  const toolbar=el('div',undefined,'toolbar');toolbar.append(el('span','Ответы сохраняются после отправки','fine'));const submit=el('button',attempt.answered===attempt.total-1?'Завершить проверку →':'Сохранить и продолжить →');submit.type='submit';toolbar.append(submit);card.append(toolbar);if(isQuestionBankTest(attempt.attraction)){const confirmation=el('div');confirmation.hidden=true;confirmation.append(el('p','Завершить тест сейчас? Неотправленные ответы останутся без ответа.'),button('Да, завершить тест',async()=>{attempt=await api('/api/finish',{attempt:attempt.id});renderAttempt();},'quiet'),button('Продолжить тест',()=>{confirmation.hidden=true;},'quiet'));card.append(button('Завершить тест досрочно',()=>{confirmation.hidden=!confirmation.hidden;},'quiet'),confirmation);}card.onsubmit=e=>{e.preventDefault();action(async()=>{const answer=answerBox?answerBox.value:new FormData(card).get('answer');attempt=await api('/api/answer',{attempt:attempt.id,question:q.id,answer});renderAttempt();window.scrollTo(0,0);},submit);};const clock=el('div','','test-timer');clock.setAttribute('role','timer');clock.setAttribute('aria-label','Оставшееся время');
@@ -198,7 +198,7 @@ async function mainModules(){
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
 function canManageDocuments(){const surname=auth.user?.profile.surname||auth.user?.name?.trim().split(/\s+/)[0]||'';return auth.role==='admin'&&['стрельников','петросян','исалиева','зиборова','еркин'].includes(surname.normalize('NFKC').trim().toLocaleLowerCase('ru'));}
-function isQuestionBankTest(id){return id==='cashier-basics'||id.startsWith('uploaded-');}
+function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id.startsWith('uploaded-');}
 function trainingAudienceIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
