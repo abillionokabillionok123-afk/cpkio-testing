@@ -167,6 +167,15 @@ class CashierTests(unittest.TestCase):
   status,a,_=self.req('/api/start',{},staff);self.assertEqual(status,200,a);self.assertEqual((a['attraction'],a['total']),('electrician-combined',20));self.assertTrue(a['question']['test_source']);self.assertGreater(a['remaining'],590)
   first=set(self.ids(a['id']));self.assertEqual(self.req('/api/finish',{'attempt':a['id']},staff)[0],200);b=self.req('/api/start',{},staff)[1];self.assertFalse(first.intersection(self.ids(b['id'])))
   manager=self.employee('Еркин');files=self.req('/api/admin/test-banks',session=manager)[1]['builtins'];files=[f for f in files if f['department']=='Служба энергетики'];self.assertEqual(len(files),1);self.assertEqual(self.req(files[0]['download'],session=manager)[1],raw)
+ def test_operator_two_banks_half_ticket_and_rotation(self):
+  manager=self.employee('Еркин');staff=self.employee('Оператор',position='operator',department='Служба сервиса')
+  modules=self.req('/api/modules',session=staff)[1];self.assertEqual([m['id'] for m in modules if m['positions']],['operator-primary','operator-secondary','electrician-combined','mechanic-combined','cashier-basics'])
+  for kind,total,count in [('primary',77,38),('secondary',32,16)]:
+   module='operator-'+kind;bank=app.OPERATOR_BANKS[kind];self.assertEqual(len(bank['questions']),total)
+   status,a,_=self.req('/api/start',{'attraction':module},staff);self.assertEqual(status,200,a);self.assertEqual(a['total'],count);self.assertGreater(a['remaining'],1190);self.assertLessEqual(a['remaining'],1200);first=set(self.ids(a['id']))
+   self.req('/api/finish',{'attempt':a['id']},staff);b=self.req('/api/start',{'attraction':module},staff)[1];self.assertFalse(first.intersection(self.ids(b['id'])));self.req('/api/finish',{'attempt':b['id']},staff)
+   result=self.req('/api/account/attempt/'+a['id'],session=staff)[1];self.assertNotIn('details',result)
+  files=self.req('/api/admin/test-banks',session=manager)[1]['builtins'];self.assertEqual(len([f for f in files if f['department']=='Служба сервиса']),2)
  def test_highlighted_import_matches_supplied_answers(self):
   from testbanks import parse_docx
   imported=parse_docx((app.ROOT/'sources'/'cashier-test.docx').read_bytes(),'Тест_Кассиры.docx')

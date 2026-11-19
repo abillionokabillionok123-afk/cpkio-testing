@@ -16,6 +16,7 @@ def module_name(c,module):
  return row['name'] if row else module
 
 def select_questions(bank,previous_attempts=(),count=20):
+ if bank.get('selection',{}).get('half'):count=len(bank['questions'])//2
  ids=[q['id'] for q in bank['questions']];counts={qid:0 for qid in ids};previous=set()
  for index,old in enumerate(previous_attempts):
   seen={q['id'] for q in json.loads(old['questions']) if q['id'] in counts}
@@ -57,6 +58,8 @@ def parse_docx(raw,filename):
    if text:lines.append((text,mark))
  questions=[];prompt=[];current=None;section='';digest=hashlib.sha256(raw).hexdigest()[:12]
  for text,marked in lines:
+  text=re.sub(r'^[☐☑□✓✔]\s*','',text)
+  if text=='ОПЕРАТОРОВ-КОНТРОЛЕРОВ СЛУЖБЫ СЕРВИСА':continue
   if re.match(r'^тест(?:ирование)?(?:[.\s:]|$)',text,re.I):
    if prompt:raise ValueError('Перед разделом есть вопрос без вариантов ответа')
    section=text;current=None;continue

@@ -18,6 +18,12 @@ function chooseModule(){
   if(selected)return questionnaireForm(selected.id);
  }
  if(['mechanic','electrician'].includes(auth.position)){title('Назначаем тест', 'Система выбирает аттракцион случайно, без повторений до завершения всего набора.');return action(async()=>{attempt=await api('/api/start',{});renderAttempt();});}
+ if(auth.position==='operator'){
+  title('Выберите тест',auth.employee+' · '+positions[auth.position]);
+  const tiles=el('div',undefined,'operator-test-tiles');
+  for(const m of assigned)tiles.append(button(m.name+' · '+m.ticket_count+' вопросов · '+m.test_seconds/60+' минут',()=>questionnaireForm(m.id),'operator-test-tile'));
+  app.append(tiles);return;
+ }
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);app.classList.add('module-selection');app.querySelector('.eyebrow')?.remove();
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
@@ -108,6 +114,7 @@ function result(){
   title(attempt.timed_out?'Тестирование завершено: время истекло':'Тестирование завершено',attempt.employee+' · '+attempt.attraction_name);
   const stats=el('div',undefined,'stats');
   for(const [value,label]of [[duration(attempt.duration),'Время прохождения (мин:сек)'],[attempt.total,'Задано вопросов'],[attempt.answered,'Дано ответов'],[attempt.correct,'Правильных ответов'],[attempt.incorrect,'Неправильных ответов']]){const item=el('div',undefined,'stat');item.append(el('b',value),el('span',label));stats.append(item);}
+  if(attempt.attraction.startsWith('operator-'))stats.append(el('div','Оценка: '+attempt.percent+'%','stat'));
   app.append(stats,el('p','Результат сохранён в Вашем личном кабинете.'+(attempt.unanswered?' Без ответа: '+attempt.unanswered+'.':''),'muted'));
  }else{
   title(attempt.timed_out?'Время истекло':'Проверка завершена',attempt.employee+' · '+attempt.attraction_name);
@@ -198,7 +205,7 @@ async function mainModules(){
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
 const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
 function canManageDocuments(){const surname=auth.user?.profile.surname||auth.user?.name?.trim().split(/\s+/)[0]||'';return auth.role==='admin'&&['стрельников','петросян','исалиева','зиборова','еркин'].includes(surname.normalize('NFKC').trim().toLocaleLowerCase('ru'));}
-function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id==='electrician-combined'||id.startsWith('uploaded-');}
+function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id==='electrician-combined'||id==='operator-primary'||id==='operator-secondary'||id.startsWith('uploaded-');}
 function trainingAudienceIcon(kind){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);

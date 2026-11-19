@@ -25,7 +25,10 @@ ELECTRICIAN = json.loads((ROOT / 'electrician-combined.json').read_text())
 
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
+OPERATOR_BANKS={key:json.loads((ROOT/('operator-'+key+'.json')).read_text()) for key in ('primary','secondary')}
 MODULES = {
+    'operator-primary':dict(name='Тест первичной аттестации',bank=OPERATOR_BANKS['primary']),
+    'operator-secondary':dict(name='Тест вторичной аттестации на экстрим-зону',bank=OPERATOR_BANKS['secondary']),
     'electrician-combined': dict(name='Единый тест для электриков', bank=ELECTRICIAN),
     'mechanic-combined': dict(name='Единый тест для механиков', bank=MECHANIC),
     'laguna': dict(name='Ледовый каток Лагуна', bank=LAGUNA),
@@ -64,18 +67,20 @@ def builtin_test_files():
     return files
 
 def is_uploaded_test(module):return module.startswith('uploaded-')
-def is_question_bank_test(module):return module in ('cashier-basics','mechanic-combined','electrician-combined') or is_uploaded_test(module)
+def is_question_bank_test(module):return module in ('cashier-basics','mechanic-combined','electrician-combined','operator-primary','operator-secondary') or is_uploaded_test(module)
 
 def available_positions(attraction):
+    if attraction.startswith('operator-'):return ['operator']
     if attraction == 'electrician-combined': return ['electrician']
     if attraction == 'mechanic-combined': return ['mechanic']
     if attraction == 'cleaner-basics': return ['cleaner']
     if attraction == 'cashier-basics': return ['cashier']
-    return ['operator']
+    return []
 
 def bank_for(attraction, position):
     if position not in available_positions(attraction):
         raise ValueError('Для выбранной должности тест по этому аттракциону пока недоступен')
+    if attraction in ('operator-primary','operator-secondary'):return OPERATOR_BANKS[attraction.split('-')[1]]
     if attraction == 'electrician-combined':return ELECTRICIAN
     if attraction == 'mechanic-combined':return MECHANIC
     if position == 'cleaner': return CLEANER
@@ -175,7 +180,7 @@ def ticket(attraction='seventh-heaven', position='operator', previous_attempts=(
         opened=[q['id'] for q in bank['questions'] if not q['options']]
         rng=secrets.SystemRandom()
         return rng.sample(closed,len(closed))+rng.sample(opened,len(opened))
-    if attraction in ('cashier-basics','mechanic-combined','electrician-combined'):return select_questions(bank_for(attraction,position),previous_attempts)
+    if attraction in ('cashier-basics','mechanic-combined','electrician-combined','operator-primary','operator-secondary'):return select_questions(bank_for(attraction,position),previous_attempts)
     if attraction == 'cleaner-basics':
         return secrets.SystemRandom().sample([q['id'] for q in bank_for(attraction, position)['questions']], 15)
     if attraction == 'initial-operator':
@@ -356,7 +361,8 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             entry=next((item for item in builtin_test_files() if item['id']==key),None)
             if not entry:raise KeyError()
             module,position=key.split('--')
-            if module in ('cashier-basics','mechanic-combined','electrician-combined'):data=(ROOT/'sources'/('electrician-test.docx' if module=='electrician-combined' else 'mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
+            if module.startswith('operator-'):data=(ROOT/'sources'/(module+'.docx')).read_bytes()
+            elif module in ('cashier-basics','mechanic-combined','electrician-combined','operator-primary','operator-secondary'):data=(ROOT/'sources'/('electrician-test.docx' if module=='electrician-combined' else 'mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
             else:
                 from testbanks import export_docx
                 data=export_docx(entry['name'],bank_for(module,position))
@@ -381,7 +387,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 if loaded:
                     bank=loaded['bank'];positions=['operator','mechanic','electrician','cashier']
                     return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=TEST_SECONDS,ticket_count=min(20,len(bank['questions'])),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
-            return self.send([dict(id=k,name=m['name'],test_seconds=1800 if k=='cleaner-basics' else TEST_SECONDS,ticket_count=20 if k in ('cashier-basics','mechanic-combined','electrician-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics'])
+            return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=len(m['bank']['questions'])//2 if m['bank'].get('selection',{}).get('half') else 20 if k in ('cashier-basics','mechanic-combined','electrician-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/app.js','/accounts.js','/module-laguna.jpg','/module-seventh-heaven.jpg','/module-drop-tower.jpg','/module-russian-coaster.jpg','/module-mill.jpg','/module-initial-operator.jpg','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
@@ -598,7 +604,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 bank=loaded['bank'] if loaded else bank_for(attraction,s['position']);questions={q['id']:q for q in bank['questions']}
                 history=c.execute('SELECT a.questions FROM test_question_assignments ca JOIN attempts a ON a.id=ca.attempt_id WHERE ca.user_id=? AND ca.version=? AND a.finished IS NOT NULL ORDER BY ca.id DESC',(s['user_id'],bank['version'])).fetchall() if is_question_bank_test(attraction) else []
                 qs=[questions[i] for i in (select_questions(bank,history) if loaded else ticket(attraction,s['position'],history))];aid=secrets.token_urlsafe(16);now=int(time.time())
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+(1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+bank.get('test_seconds',1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
                 if is_question_bank_test(attraction):c.execute('INSERT INTO test_question_assignments(user_id,attempt_id,version) VALUES(?,?,?)',(s['user_id'],aid,bank['version']))
                 if technical:c.execute('INSERT INTO technical_assignments(user_id,position,cycle,attraction,attempt_id) VALUES(?,?,?,?,?)',(s['user_id'],s['position'],cycle,attraction,aid))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
