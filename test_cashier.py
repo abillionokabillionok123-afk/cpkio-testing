@@ -114,7 +114,7 @@ class CashierTests(unittest.TestCase):
   self.assertEqual(len({q['section'] for q in imported['questions']}),7)
   s=self.employee('Механик',position='mechanic',department='Служба эксплуатации')
   modules=self.req('/api/modules',session=s)[1];self.assertEqual([m['id'] for m in modules if 'mechanic' in m['positions']],['mechanic-combined'])
-  a=self.req('/api/start',{},s)[1];self.assertEqual((a['attraction'],a['total'],a['position']),('mechanic-combined',20,'mechanic'));self.assertLessEqual(a['remaining'],600);self.assertGreater(a['remaining'],590)
+  a=self.req('/api/start',{},s)[1];self.assertEqual((a['attraction'],a['total'],a['position']),('mechanic-combined',20,'mechanic'));self.assertLessEqual(a['remaining'],1200);self.assertGreater(a['remaining'],1190)
   self.assertTrue(a['question']['test_source']);self.assertNotIn('answer',a['question'])
   with app.db() as c:qs=json.loads(c.execute('SELECT questions FROM attempts WHERE id=?',(a['id'],)).fetchone()['questions'])
   self.assertEqual(sum('ГОСТ' in q['section'].upper() for q in qs),5);self.assertEqual(len({q['section'] for q in qs}),7)
@@ -164,7 +164,7 @@ class CashierTests(unittest.TestCase):
    ids=select_questions(app.ELECTRICIAN,history);qs=[q for q in parsed['questions'] if q['id'] in ids];self.assertEqual((len(ids),len(set(ids))),(20,20));self.assertEqual(sum('ЭЛЕКТРОБЕЗОПАСНОСТ' in q['section'].upper() for q in qs),5);self.assertEqual(len({q['section'] for q in qs}),7)
    if index<4:self.assertFalse(previous.intersection(ids))
    previous=set(ids);history.insert(0,{'questions':json.dumps(qs)})
-  status,a,_=self.req('/api/start',{},staff);self.assertEqual(status,200,a);self.assertEqual((a['attraction'],a['total']),('electrician-combined',20));self.assertTrue(a['question']['test_source']);self.assertGreater(a['remaining'],590)
+  status,a,_=self.req('/api/start',{},staff);self.assertEqual(status,200,a);self.assertEqual((a['attraction'],a['total']),('electrician-combined',20));self.assertTrue(a['question']['test_source']);self.assertGreater(a['remaining'],1190)
   first=set(self.ids(a['id']));self.assertEqual(self.req('/api/finish',{'attempt':a['id']},staff)[0],200);b=self.req('/api/start',{},staff)[1];self.assertFalse(first.intersection(self.ids(b['id'])))
   manager=self.employee('Еркин');files=self.req('/api/admin/test-banks',session=manager)[1]['builtins'];files=[f for f in files if f['department']=='Служба энергетики'];self.assertEqual(len(files),1);self.assertEqual(self.req(files[0]['download'],session=manager)[1],raw)
  def test_operator_two_banks_half_ticket_and_rotation(self):
@@ -172,7 +172,7 @@ class CashierTests(unittest.TestCase):
   modules=self.req('/api/modules',session=staff)[1];self.assertEqual([m['id'] for m in modules if m['positions']],['operator-primary','operator-secondary','electrician-combined','mechanic-combined','cashier-basics'])
   for kind,total,count in [('primary',77,38),('secondary',32,16)]:
    module='operator-'+kind;bank=app.OPERATOR_BANKS[kind];self.assertEqual(len(bank['questions']),total)
-   status,a,_=self.req('/api/start',{'attraction':module},staff);self.assertEqual(status,200,a);self.assertEqual(a['total'],count);self.assertGreater(a['remaining'],1190);self.assertLessEqual(a['remaining'],1200);first=set(self.ids(a['id']))
+   status,a,_=self.req('/api/start',{'attraction':module},staff);self.assertEqual(status,200,a);self.assertEqual(a['total'],count);self.assertGreater(a['remaining'],1790 if kind=='primary' else 1190);self.assertLessEqual(a['remaining'],1800 if kind=='primary' else 1200);first=set(self.ids(a['id']))
    self.req('/api/finish',{'attempt':a['id']},staff);b=self.req('/api/start',{'attraction':module},staff)[1];self.assertFalse(first.intersection(self.ids(b['id'])));self.req('/api/finish',{'attempt':b['id']},staff)
    result=self.req('/api/account/attempt/'+a['id'],session=staff)[1];self.assertNotIn('details',result)
   files=self.req('/api/admin/test-banks',session=manager)[1]['builtins'];self.assertEqual(len([f for f in files if f['department']=='Служба сервиса']),2)

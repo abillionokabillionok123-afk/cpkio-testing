@@ -20,8 +20,11 @@ CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 LAGUNA = json.loads((ROOT / 'laguna.json').read_text())
 CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 CASHIER_FULL = CASHIER
+CASHIER_FULL['test_seconds']=1200
 MECHANIC = json.loads((ROOT / 'mechanic-combined.json').read_text())
+MECHANIC['test_seconds']=1200
 ELECTRICIAN = json.loads((ROOT / 'electrician-combined.json').read_text())
+ELECTRICIAN['test_seconds']=1200
 
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
@@ -217,7 +220,7 @@ def summary(a):
 # Analytics uses all attempts; the dashboard's recent-attempt list is bounded separately.
 PASS_PERCENT = 80
 SERVICES = {'operator': 'Служба сервиса · операторы', 'mechanic': 'Служба эксплуатации · механики',
-            'electrician': 'Служба энергетики · электрики', 'cashier': 'Служба кассиров', 'cleaner': 'Служба благоустройства'}
+            'electrician': 'Служба энергетики · электрики', 'cashier': 'Служба кассиров'}
 
 def analytics(rows):
     def identity(a):
@@ -386,7 +389,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 with db() as c:loaded=active_bank(c,json.loads(session['profile']).get('dept',''))
                 if loaded:
                     bank=loaded['bank'];positions=['operator','mechanic','electrician','cashier']
-                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=TEST_SECONDS,ticket_count=min(20,len(bank['questions'])),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
+                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=1200 if loaded['department'] in ('Служба кассиров','Служба эксплуатации','Служба энергетики') else bank.get('test_seconds',TEST_SECONDS),ticket_count=min(20,len(bank['questions'])),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
             return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=len(m['bank']['questions'])//2 if m['bank'].get('selection',{}).get('half') else 20 if k in ('cashier-basics','mechanic-combined','electrician-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
@@ -604,7 +607,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 bank=loaded['bank'] if loaded else bank_for(attraction,s['position']);questions={q['id']:q for q in bank['questions']}
                 history=c.execute('SELECT a.questions FROM test_question_assignments ca JOIN attempts a ON a.id=ca.attempt_id WHERE ca.user_id=? AND ca.version=? AND a.finished IS NOT NULL ORDER BY ca.id DESC',(s['user_id'],bank['version'])).fetchall() if is_question_bank_test(attraction) else []
                 qs=[questions[i] for i in (select_questions(bank,history) if loaded else ticket(attraction,s['position'],history))];aid=secrets.token_urlsafe(16);now=int(time.time())
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+bank.get('test_seconds',1800 if attraction=='cleaner-basics' else TEST_SECONDS),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+(1200 if s['position'] in ('cashier','mechanic','electrician') else bank.get('test_seconds',1800 if attraction=='cleaner-basics' else TEST_SECONDS)),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
                 if is_question_bank_test(attraction):c.execute('INSERT INTO test_question_assignments(user_id,attempt_id,version) VALUES(?,?,?)',(s['user_id'],aid,bank['version']))
                 if technical:c.execute('INSERT INTO technical_assignments(user_id,position,cycle,attraction,attempt_id) VALUES(?,?,?,?,?)',(s['user_id'],s['position'],cycle,attraction,aid))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
