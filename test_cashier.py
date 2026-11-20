@@ -88,9 +88,16 @@ class CashierTests(unittest.TestCase):
   self.assertEqual(self.req('/api/start',dict(attraction=uploaded['id']),other)[0],400)
   a=self.start(staff);self.assertEqual(a['attraction'],uploaded['id']);self.assertEqual(a['total'],20);self.assertNotIn('answer',a['question']);self.assertTrue(a['question']['id'].startswith('UP-'))
   first=set(self.ids(a['id']));self.assertEqual(self.req('/api/finish',dict(attempt=a['id']),staff)[0],200);b=self.start(staff);self.assertEqual(len(set(self.ids(b['id']))-first),9)
-  # A replacement affects new attempts only and does not erase the in-progress snapshot.
-  status,replacement,_=self.req('/api/admin/test-banks/upload',{**payload,'name':'Новая версия'},manager);self.assertEqual(status,201);self.assertEqual(self.start(staff)['id'],b['id'])
-  self.req('/api/finish',dict(attempt=b['id']),staff);new=self.start(staff);self.assertEqual(new['attraction'],replacement['id'])
+  # Replacing removes the old source and unfinished attempt, preserving finished results.
+  status,replacement,_=self.req('/api/admin/test-banks/upload',{**payload,'name':'Новая версия'},manager);self.assertEqual(status,201);self.assertNotEqual(self.start(staff)['id'],b['id'])
+  self.assertEqual(self.req('/api/admin/test-banks/source/'+uploaded['id'],session=manager)[0],404)
+  self.assertEqual(self.req('/api/account/attempt/'+b['id'],session=staff)[0],403)
+  self.assertEqual(self.req('/api/account/attempt/'+a['id'],session=staff)[1]['attraction_name'],'Назначенный тест кассиров')
+  self.assertEqual(self.req('/api/admin/protocol/'+a['id'],session=manager)[0],200)
+  self.assertEqual(self.req('/api/admin/cashier-source',session=manager)[0],404)
+  self.assertEqual(self.req('/api/admin/test-banks/builtin/cashier-basics--cashier',session=manager)[0],404)
+  self.assertFalse(any(r['department']=='Служба кассиров' for r in self.req('/api/admin/test-banks',session=manager)[1]['builtins']))
+  new=self.start(staff);self.assertEqual(new['attraction'],replacement['id'])
   status,error,_=self.req('/api/admin/test-banks/upload',{**payload,'data':base64.b64encode(b'bad').decode()},manager);self.assertEqual(status,400)
   active=[m for m in self.req('/api/admin/test-banks',session=manager)[1]['banks'] if m['active']];self.assertEqual([m['id'] for m in active],[replacement['id']])
   for topic,attraction in [('organizational','organization'),('safe-operation','drop-tower')]:

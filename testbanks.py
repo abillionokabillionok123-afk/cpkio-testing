@@ -7,13 +7,31 @@ def initialize_test_banks(c):
  c.executescript('''CREATE TABLE IF NOT EXISTS uploaded_test_banks(id TEXT PRIMARY KEY,department TEXT NOT NULL,name TEXT NOT NULL,version TEXT NOT NULL,bank TEXT NOT NULL,filename TEXT NOT NULL,data BLOB NOT NULL,size INTEGER NOT NULL,created INTEGER NOT NULL,created_by INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1);
  CREATE INDEX IF NOT EXISTS uploaded_tests_department ON uploaded_test_banks(department,active,created);''')
 
+def remove_bank(c,row):
+ # Keep result snapshots and their display name, but remove the source and bank.
+ for attempt in c.execute('SELECT id,questions,finished FROM attempts WHERE attraction=?',(row['id'],)).fetchall():
+  if attempt['finished'] is None:
+   discard_attempt(c,attempt['id'])
+  else:
+   qs=json.loads(attempt['questions'])
+   for q in qs:q['test_name']=row['name']
+   c.execute('UPDATE attempts SET questions=? WHERE id=?',(json.dumps(qs,ensure_ascii=False),attempt['id']))
+ c.execute('DELETE FROM uploaded_test_banks WHERE id=?',(row['id'],))
+
+def discard_attempt(c,aid):
+ for table,column in [('test_question_assignments','attempt_id'),('technical_assignments','attempt_id'),('audit','attempt')]:c.execute('DELETE FROM '+table+' WHERE '+column+'=?',(aid,))
+ c.execute('DELETE FROM attempts WHERE id=?',(aid,))
+
 def active_bank(c,department):
  row=c.execute('SELECT id,department,name,version,bank FROM uploaded_test_banks WHERE department=? AND active=1 ORDER BY created DESC,id DESC LIMIT 1',(department,)).fetchone()
  return dict(row,bank=json.loads(row['bank'])) if row else None
 
 def module_name(c,module):
  row=c.execute('SELECT name FROM uploaded_test_banks WHERE id=?',(module,)).fetchone()
- return row['name'] if row else module
+ if row:return row['name']
+ old=c.execute('SELECT questions FROM attempts WHERE attraction=? LIMIT 1',(module,)).fetchone()
+ qs=json.loads(old['questions']) if old else []
+ return qs[0].get('test_name',module) if qs else module
 
 def select_questions(bank,previous_attempts=(),count=20):
  if bank.get('selection',{}).get('half'):count=len(bank['questions'])//2

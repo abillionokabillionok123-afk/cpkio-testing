@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, quote
 from messaging import MessagingMixin, initialize_messaging, start_mail_worker
 from accounts import AccountMixin, initialize_accounts, privileged_surname
-from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions
+from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions, remove_bank, discard_attempt
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
@@ -160,6 +160,10 @@ def initialize():
         if 'audience' not in {r['name'] for r in c.execute('PRAGMA table_info(training_materials)')}:c.execute("ALTER TABLE training_materials ADD COLUMN audience TEXT NOT NULL DEFAULT 'general'")
         if os.environ.get('DATABASE_URL'):c.execute('ALTER TABLE test_question_assignments ENABLE ROW LEVEL SECURITY')
         initialize_test_banks(c)
+        for old in c.execute('SELECT id,name FROM uploaded_test_banks WHERE active=0').fetchall():remove_bank(c,old)
+        for current in c.execute('SELECT id,department FROM uploaded_test_banks WHERE active=1').fetchall():
+            for old in c.execute('SELECT a.id,a.attraction,a.position,u.profile FROM attempts a JOIN account_users u ON u.id=a.user_id WHERE a.finished IS NULL').fetchall():
+                if old['attraction']!=current['id'] and old['position']==TEST_SERVICES.get(current['department']) and json.loads(old['profile']).get('dept')==current['department']:discard_attempt(c,old['id'])
         if os.environ.get('DATABASE_URL'):c.execute('ALTER TABLE uploaded_test_banks ENABLE ROW LEVEL SECURITY')
         initialize_accounts(c)
         initialize_messaging(c)
@@ -358,11 +362,14 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
         if path=='/api/admin/test-banks':
             self.require_document_admin()
             with db() as c:rows=c.execute('SELECT id,department,name,filename,size,created,active,bank FROM uploaded_test_banks ORDER BY created DESC,id DESC').fetchall()
-            return self.send(dict(departments=list(TEST_SERVICES),builtins=builtin_test_files(),banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(json.loads(r['bank'])['questions'])) for r in rows]))
+            replaced={r['department'] for r in rows}
+            return self.send(dict(departments=list(TEST_SERVICES),builtins=[f for f in builtin_test_files() if f['department'] not in replaced],banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(json.loads(r['bank'])['questions'])) for r in rows]))
         if path.startswith('/api/admin/test-banks/builtin/'):
             self.require_document_admin();key=path.rsplit('/',1)[1]
             entry=next((item for item in builtin_test_files() if item['id']==key),None)
             if not entry:raise KeyError()
+            with db() as c:
+                if active_bank(c,entry['department']):raise KeyError()
             module,position=key.split('--')
             if module.startswith('operator-'):data=(ROOT/'sources'/(module+'.docx')).read_bytes()
             elif module in ('cashier-basics','mechanic-combined','electrician-combined','operator-primary','operator-secondary'):data=(ROOT/'sources'/('electrician-test.docx' if module=='electrician-combined' else 'mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
@@ -377,6 +384,8 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             return self.send(bytes(row['data']),content_type=CONSENT_MIME,download=row['filename'])
         if path=='/api/admin/cashier-source':
             self.require_document_admin()
+            with db() as c:
+                if active_bank(c,'Служба кассиров'):raise KeyError()
             return self.send((ROOT/'sources'/'cashier-test.docx').read_bytes(),content_type=CONSENT_MIME,download='cashier-test.docx')
         if path.startswith('/api/account/attempt/'):
             session=self.require();aid=path.rsplit('/',1)[1]
@@ -529,7 +538,10 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 select_questions(bank)
             key='uploaded-'+secrets.token_hex(12)
             with db() as c:
-                c.execute('BEGIN IMMEDIATE');c.execute('UPDATE uploaded_test_banks SET active=0 WHERE department=?',(department,))
+                c.execute('BEGIN IMMEDIATE')
+                for old in c.execute('SELECT id,name FROM uploaded_test_banks WHERE department=?',(department,)).fetchall():remove_bank(c,old)
+                for old in c.execute('SELECT a.id,a.position,u.profile FROM attempts a JOIN account_users u ON u.id=a.user_id WHERE a.finished IS NULL').fetchall():
+                    if old['position']==TEST_SERVICES[department] and json.loads(old['profile']).get('dept')==department:discard_attempt(c,old['id'])
                 c.execute('INSERT INTO uploaded_test_banks(id,department,name,version,bank,filename,data,size,created,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',(key,department,name.strip() or 'Тестирование · '+department,bank['version'],json.dumps(bank,ensure_ascii=False),filename,raw,len(raw),int(time.time()),session['user_id']))
             return self.send(dict(id=key,questions=len(bank['questions']),ticket_count=min(20,len(bank['questions']))),201)
         if path in ('/api/admin/training-materials/upload','/api/admin/training-materials/replace'):

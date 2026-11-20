@@ -148,8 +148,8 @@ async function manageTestBanks(){
  const list=el('div',undefined,'service-test-list');
  for(const [department,title]of groups){
   const section=el('details',undefined,'card service-test-group'),heading=el('summary',title),body=el('div',undefined,'service-test-content');section.append(heading,body);
-  const uploaded=data.banks.filter(b=>b.department===department),active=uploaded.some(b=>b.active),builtins=(data.builtins||[]).filter(b=>b.department===department);
-  for(const bank of [...builtins,...uploaded]){
+  const uploaded=data.banks.filter(b=>b.department===department&&b.active),active=uploaded.some(b=>b.active),builtins=(data.builtins||[]).filter(b=>b.department===department);
+  for(const bank of [...(active?[]:builtins),...uploaded]){
    const item=el('article',undefined,'training-material-file'),link=el('a','Скачать файл с тестом · Word','button quiet');link.href=bank.download||'/api/admin/test-banks/source/'+bank.id;link.download=bank.filename;
    item.append(el('h3',bank.name),el('p',bank.questions+' вопросов · '+(bank.builtin?(active?'Базовый перечень (заменён)':'Используется сотрудниками'):(bank.active?'Используется сотрудниками':'Предыдущая версия')),'fine'),link);body.append(item);
   }
@@ -157,7 +157,7 @@ async function manageTestBanks(){
   const form=el('form',undefined,'service-test-form');form.append(el('h3',uploaded.length||builtins.length?'Заменить файл с тестом':'Загрузить файл с тестом'));
   const name=input(form,'Название теста (необязательно)','text','service-test-name-'+groups.findIndex(g=>g[0]===department));name.required=false;name.maxLength=200;
   const fileLabel=el('label','Файл с тестом'),file=el('input');file.type='file';file.id='service-test-file-'+groups.findIndex(g=>g[0]===department);fileLabel.htmlFor=file.id;file.required=true;file.accept='.docx';const submit=el('button',uploaded.length||builtins.length?'Заменить тест':'Загрузить тест','full');submit.type='submit';
-  form.append(fileLabel,file,el('p','DOCX до 20 МБ. Один правильный ответ в каждом вопросе выделите жёлтым. Новый файл будет использоваться для новых попыток сотрудников этой службы.','fine'),submit);
+  form.append(fileLabel,file,el('p','DOCX до 20 МБ. Один правильный ответ в каждом вопросе выделите жёлтым. Новый файл заменит прежний тест. Старый файл удаляется, незавершённые попытки прекращаются; завершённые результаты сохраняются.','fine'),submit);
   form.onsubmit=e=>{e.preventDefault();action(async()=>{const chosen=file.files[0];if(!chosen||!chosen.size||chosen.size>20*1024*1024)throw Error('Выберите файл DOCX до 20 МБ');const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(chosen);});const result=await api('/api/admin/test-banks/upload',{department,name:name.value,filename:chosen.name,data:encoded});await manageTestBanks();const target=app.querySelectorAll('.service-test-group')[groups.findIndex(g=>g[0]===department)];if(target)target.open=true;accountNotice(app,'Тест заменён. В банке: '+result.questions+' вопросов; в одной попытке: '+result.ticket_count+'.');},submit);};body.append(form);list.append(section);
  }app.append(list);
 }
