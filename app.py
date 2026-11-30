@@ -11,6 +11,7 @@ from testbanks import initialize_test_banks, active_bank, parse_docx, select_que
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
+LAGUNA_COURSE_IMAGES = frozenset(['/course-laguna-cover.jpg'] + [f'/course-laguna-{i:02d}.jpg' for i in range(1,18)])
 JOB_INSTRUCTIONS = json.loads((ROOT / 'job-instructions.json').read_text())
 BANK = json.loads((ROOT / 'bank.json').read_text())
 QUESTIONS = {q['id']: q for q in BANK['questions']}
@@ -402,7 +403,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=len(m['bank']['questions'])//2 if m['bank'].get('selection',{}).get('half') else 20 if k in ('cashier-basics','mechanic-combined','electrician-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
-        if path in ('/','/admin','/style.css','/app.js','/accounts.js','/module-laguna.jpg','/module-seventh-heaven.jpg','/module-drop-tower.jpg','/module-russian-coaster.jpg','/module-mill.jpg','/module-initial-operator.jpg','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg'):
+        if path in ('/','/admin','/style.css','/laguna-course.css','/app.js','/laguna-course.js','/accounts.js','/module-laguna.jpg','/module-seventh-heaven.jpg','/module-drop-tower.jpg','/module-russian-coaster.jpg','/module-mill.jpg','/module-initial-operator.jpg','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg') or path in LAGUNA_COURSE_IMAGES:
             name={'/':'index.html','/admin':'index.html'}.get(path,path[1:])
             mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','jpg':'image/jpeg','png':'image/png','woff':'font/woff'}[name.rsplit('.',1)[1]]
             return self.send((ROOT/'public'/name).read_bytes(),content_type=mime)
@@ -687,6 +688,7 @@ if __name__=='__main__':
     initialize()
     start_mail_worker(db)
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
 
 
 

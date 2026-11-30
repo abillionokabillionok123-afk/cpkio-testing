@@ -1,0 +1,56 @@
+/* Laguna course: scoped styles keep the other modules unchanged. */
+.laguna-course-card{display:grid;grid-template-columns:minmax(240px,42%) minmax(0,1fr);margin:24px 0 32px;border:1px solid #c7d2ed;border-radius:22px;overflow:hidden;background:#fff;color:#182450;text-decoration:none;box-shadow:0 12px 35px #18245010;transition:box-shadow .15s,transform .15s}
+.laguna-course-card:hover{transform:translateY(-2px);box-shadow:0 15px 38px #18245020}
+.laguna-course-card:focus-visible,.laguna-course button:focus-visible,.laguna-course a:focus-visible{outline:3px solid #3155ef;outline-offset:4px}
+.laguna-course-card>img{width:100%;height:100%;min-height:280px;object-fit:cover;object-position:48% 56%}
+.laguna-course-card-body{padding:32px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.laguna-course-label{font-size:.875rem;font-weight:700;letter-spacing:.08em;color:#3155ef;margin:0}
+.laguna-course-card-body h2{font-size:2rem;line-height:1.15;margin:0}
+.laguna-course-card-body p{font-size:1rem;line-height:1.6;margin:0;color:#53627b}
+.laguna-course-card-action{margin-top:auto;padding:12px 18px;border-radius:10px;background:#3155ef;color:white;font-size:1rem;font-weight:700}
+.laguna-course{width:100%;color:#182450}
+.laguna-course>a{margin-bottom:22px;font-size:1rem}
+.laguna-course-intro{padding:28px 32px;border-radius:20px;background:linear-gradient(110deg,#182450,#3737a3);color:white}
+.laguna-course-intro .laguna-course-label{color:#b7e7ff}
+.laguna-course-intro h2{margin:12px 0;font-size:1.7rem;color:white}
+.laguna-course-intro>p:last-child{font-size:1rem;line-height:1.65;margin-bottom:0;max-width:850px}
+.laguna-course-status{display:flex;gap:24px;align-items:center;margin:25px 0 16px;font-size:1rem;font-weight:700}
+.laguna-course-status span{flex:none}
+.laguna-course-status progress{width:100%;height:10px;border:none;border-radius:10px;accent-color:#5a4ef1;overflow:hidden}
+.laguna-course-status progress::-webkit-progress-bar{background:#e4e9fa;border-radius:10px}
+.laguna-course-status progress::-webkit-progress-value{background:linear-gradient(90deg,#3155ef,#8261e8);border-radius:10px}
+.laguna-course-stage{background:white;border:1px solid #d9dff1;border-radius:18px;padding:20px;min-width:0}
+.laguna-course-stage h3{font-size:1.4rem;line-height:1.35;margin:0 0 18px;color:#182450}
+.laguna-course-stage h3:focus{outline:none}
+.laguna-course-slide{display:block;width:100%;height:auto;max-width:100%;border-radius:12px;background:#eef4ff;cursor:zoom-in}
+.laguna-course-nav{display:flex;justify-content:space-between;gap:14px;margin:16px 0 0;padding:16px;border:1px solid #d9dff1;border-radius:14px;background:#ffffffef;position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 25px #18245012}
+.laguna-course-nav[hidden],.laguna-course [hidden]{display:none!important}
+.laguna-course-nav button,.laguna-course-complete-actions button,.laguna-course-complete-actions a,.laguna-lightbox button{font-size:1rem;min-height:46px}
+.laguna-course-nav .quiet{color:#2a4068;border-color:#ced8ec;background:white;padding:10px 18px}
+.laguna-course-next{background:#3155ef;color:white;padding:12px 24px;border-radius:10px}
+.laguna-course-next:hover:not(:disabled){background:#2544cd}
+.laguna-course button:disabled{cursor:default;opacity:.45}
+.laguna-course-schedule{padding:32px;min-height:390px;background:linear-gradient(145deg,#fff,#eef4ff)}
+.laguna-course-schedule-label{font-size:1.3rem;font-weight:700;margin:24px 0 18px}
+.laguna-sessions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;list-style:none;margin:20px 0;padding:0}
+.laguna-sessions li{display:flex;flex-direction:column;gap:10px;padding:22px 16px;border:1px solid #cdd9f5;border-top:4px solid #3155ef;border-radius:14px;background:white;min-width:0}
+.laguna-sessions li:nth-child(2){border-top-color:#8261e8}
+.laguna-sessions li:nth-child(3){border-top-color:#ff765c}
+.laguna-sessions li:nth-child(4){border-top-color:#eab035}
+.laguna-sessions span{font-size:.9rem;color:#596981}
+.laguna-sessions strong{font-size:clamp(1.05rem,1.8vw,1.5rem);color:#182450;white-space:nowrap}
+.laguna-course-note{padding:18px;border-left:4px solid #ff765c;background:#fff4ef;border-radius:0 10px 10px 0;font-size:1rem;margin-top:30px}
+.laguna-course-storage{font-size:.875rem;margin-top:18px;color:#596981}
+.laguna-course-image-error{padding:24px;background:#fff0ea;border:1px solid #ffb399;border-radius:12px}
+.laguna-course-image-error p{font-size:1rem;margin-top:0}
+.laguna-course-complete-icon{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#e4f4ec;color:#14614b;font-size:2rem;margin-bottom:20px}
+.laguna-course-complete-actions{display:flex;flex-wrap:wrap;gap:16px;margin:24px 0 8px}
+.laguna-lightbox{width:96vw;height:94vh;max-width:1800px;max-height:96vh;padding:0;border:0;border-radius:15px;overflow:auto;background:#10182f;color:white}
+.laguna-lightbox::backdrop{background:#08112dcc}
+.laguna-lightbox-tools{position:sticky;top:0;left:0;display:flex;justify-content:space-between;align-items:center;gap:20px;min-width:100%;padding:12px 20px;background:#182450;z-index:1}
+.laguna-lightbox-tools span{font-size:1rem}
+.laguna-lightbox-tools button{background:white;color:#182450;white-space:nowrap}
+.laguna-lightbox-image{display:block;max-width:none;max-height:none;width:auto;height:auto;margin:0 auto}
+@media(max-width:850px){.laguna-sessions{grid-template-columns:repeat(2,minmax(0,1fr))}.laguna-course-card{grid-template-columns:1fr 1fr}.laguna-course-card-body{padding:24px}.laguna-course-card-body h2{font-size:1.7rem}}
+@media(max-width:600px){.laguna-course-card{grid-template-columns:1fr}.laguna-course-card>img{height:230px;min-height:0;object-position:50% 54%}.laguna-course-card-body{padding:24px}.laguna-course-intro{padding:24px 20px}.laguna-course-stage{padding:10px}.laguna-course-schedule{padding:22px 16px}.laguna-course-status{gap:14px;align-items:flex-start;flex-direction:column}.laguna-course-nav{gap:8px;padding:10px;flex-wrap:wrap;bottom:5px}.laguna-course-nav button{padding:10px 12px;font-size:.94rem;flex:1}.laguna-course-nav button:nth-child(2){order:3;flex-basis:100%}.laguna-sessions{gap:10px}.laguna-sessions li{padding:16px 12px}.laguna-sessions strong{font-size:1.15rem}.laguna-lightbox-tools{padding:10px 14px}}
+@media(prefers-reduced-motion:reduce){.laguna-course-card{transition:none}.laguna-course-card:hover{transform:none}}

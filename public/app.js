@@ -233,7 +233,9 @@ function trainingModule(audience=null){
   else{const icon=el('span',undefined,'training-audience-icon');icon.append(trainingAudienceIcon(id));item.append(icon);}
   item.append(el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
  }
- app.append(button(selected?'← К подразделам обучения':'← На главную',()=>{location.hash=selected?'training':'';},'quiet'),list);
+ app.append(button(selected?'← К подразделам обучения':'← На главную',()=>{location.hash=selected?'training':'';},'quiet'));
+ if(audience==='operators')app.append(LagunaCourse.card(auth.user),el('h2','Общие учебные материалы'));
+ app.append(list);
 }
 
 async function cashierTrainingDocuments(){
@@ -379,6 +381,7 @@ async function routeMainModule(){
  if(location.pathname==='/admin')return managerCabinet();
  const route=location.hash.slice(1).split('/');
  if(route[0]==='training'){
+  if(route[1]==='operators'&&route[2]==='laguna-course'){if(!auth.user)return accountLogin('training');title('Каток Лагуна','Курс для оператора-контролера');app.querySelector('.eyebrow')?.remove();return LagunaCourse.render(app,auth.user);}
   if(route.length===1)return trainingModule();
   if(route[1]==='documentation'){if(route[2]&&attractionDirectory.some(a=>a.id===route[2]))return trainingTopicModule('documentation',route[2],'general',route[2]);return trainingDocumentation();}
   if(route[1]==='technical')return route[2]?trainingTopicModule(route[2],null,'mechanics'):trainingModule('mechanics');
@@ -399,5 +402,6 @@ window.addEventListener('focus',()=>{if(auth.user)action(refreshNotificationBell
 document.getElementById('notification-bell')?.addEventListener('click',()=>action(openNotifications));
 if(typeof setInterval==='function')setInterval(()=>{if(auth.user)action(refreshNotificationBell);},60000);
 action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');await routeMainModule();});
+
 
 
