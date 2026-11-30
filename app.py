@@ -561,7 +561,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             except (ValueError,TypeError):raise ValueError('Не удалось прочитать файл')
             if not raw or len(raw)>TRAINING_MAX_BYTES:raise ValueError('Размер файла: от 1 байта до 20 МБ')
             audience=p.get('audience','general')
-            if audience not in ('general','technical','operators','cashiers') or (topic=='cashier-training' and audience!='cashiers'):raise ValueError('Выберите подраздел обучения')
+            if audience not in ('general','technical','mechanics','electricians','operators','cashiers') or (topic=='cashier-training' and audience!='cashiers'):raise ValueError('Выберите подраздел обучения')
             key=secrets.token_hex(16)
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
