@@ -391,3 +391,15 @@ header .corporate-label{white-space:nowrap;max-width:none;flex-shrink:0}
 .question-source{margin:0 0 22px;font-size:13px;line-height:1.5}
 
 .operator-test-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:28px}.operator-test-tile{min-height:220px;padding:32px;font-size:23px;line-height:1.5;background:white;color:var(--green);border:1px solid var(--line);border-radius:20px}.operator-test-tile:hover{background:#e7f5ed}@media(max-width:700px){.operator-test-tiles{grid-template-columns:1fr}}
+
+/* Training categories by role */
+.training-audience-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.training-audience-grid>.training-audience-tile{min-height:240px;border-width:2px;transition:transform .15s,box-shadow .15s}
+.training-audience-grid>.training-audience-tile:hover{transform:translateY(-3px);box-shadow:0 8px 22px #17374718}
+.training-role-mechanics{background:#eaf2ff;border-color:#aec7eb;color:#234e82}
+.training-role-electricians{background:#fff5d9;border-color:#e7ca78;color:#765113}
+.training-role-cashiers{background:#f1eaff;border-color:#c8afea;color:#684397}
+.training-role-operators{background:#e7f5ee;border-color:#a0cbb8;color:#14614b}
+.training-audience-grid>.training-audience-tile>strong{font-size:24px;text-wrap:wrap}
+@media(max-width:1100px){.training-audience-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.training-audience-grid{grid-template-columns:1fr}.training-audience-grid>.training-audience-tile{min-height:180px}}
