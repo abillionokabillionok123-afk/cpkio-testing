@@ -203,7 +203,7 @@ async function mainModules(){
  const leaderboard=el('div');app.append(grid,leaderboard,el('p','ООО «Парк». Все права защищены','hub-copyright'));await appendLearningLeaderboard(leaderboard);
 }
 const trainingTopics=[["safe-operation","Требования по безопасной эксплуатации аттракционов"],["emergencies","Действия в нештатных ситуациях, наступивших в момент эксплуатации аттракционов"],["accessibility","Требования к обеспечению доступа инвалидов к аттракционам"]];
-const trainingAudiences=[['technical','Материалы по обучению специалистов технической службы'],['operators','Материалы по обучению операторов аттракционов'],['cashiers','Материалы по обучению кассиров']];
+const trainingAudiences=[['mechanics','Механик'],['electricians','Электрик'],['cashiers','Кассир'],['operators','Оператор-контролер']];
 function canManageDocuments(){const surname=auth.user?.profile.surname||auth.user?.name?.trim().split(/\s+/)[0]||'';return auth.role==='admin'&&['стрельников','петросян','исалиева','зиборова','еркин'].includes(surname.normalize('NFKC').trim().toLocaleLowerCase('ru'));}
 function isQuestionBankTest(id){return id==='cashier-basics'||id==='mechanic-combined'||id==='electrician-combined'||id==='operator-primary'||id==='operator-secondary'||id.startsWith('uploaded-');}
 function trainingAudienceIcon(kind){
@@ -211,6 +211,8 @@ function trainingAudienceIcon(kind){
  for(const [key,value]of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
  const paths={
   technical:['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-7 7a2.1 2.1 0 0 1-3-3l7-7a6 6 0 0 1 7.9-7.9Z'],
+  mechanics:['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-7 7a2.1 2.1 0 0 1-3-3l7-7a6 6 0 0 1 7.9-7.9Z'],
+  electricians:['M13 2 4 14h7l-1 8 10-13h-7l1-7Z'],
   operators:['M6 3v4M6 11v10M12 3v10M12 17v4M18 3v4M18 11v10','M3 7h6v4H3zM9 13h6v4H9zM15 7h6v4h-6z'],
   cashiers:['M5 3h14v7H5zM4 13h16v8H4z','M8 6h8M8 17h1M12 17h1M16 17h1'],
   documentation:['M4 3h11l5 5v13H4z','M14 3v6h6M8 13h8M8 17h6']
@@ -221,11 +223,12 @@ function trainingAudienceIcon(kind){
 function trainingModule(audience=null){
  if(!auth.user)return accountLogin('training');
  if(audience==='cashiers')return cashierTrainingDocuments();
+ if(audience==='technical')audience='mechanics';
  const selected=trainingAudiences.find(([key])=>key===audience);
  title(selected?selected[1]:'Обучение','Учебные материалы');
  const list=el('section',undefined,'card training-topic-list'+(selected?'':' training-audience-grid'));
  for(const [i,[id,name]]of (selected?trainingTopics:[...trainingAudiences,['documentation','Эксплуатационная документация по аттракционам']]).entries()){
-  const item=button('',()=>{location.hash='training/'+(selected?audience+'/':'')+id;},'training-topic-button'+(selected?'':' training-audience-tile'+(id==='documentation'?' training-documentation-tile':'')));
+  const item=button('',()=>{location.hash='training/'+(selected?audience+'/':'')+id;},'training-topic-button'+(selected?'':' training-audience-tile training-role-'+id+(id==='documentation'?' training-documentation-tile':'')));
   if(selected)item.append(el('span',String(i+1).padStart(2,'0'),'training-topic-number'));
   else{const icon=el('span',undefined,'training-audience-icon');icon.append(trainingAudienceIcon(id));item.append(icon);}
   item.append(el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
@@ -304,10 +307,11 @@ async function qualificationModule(){
  attractions.append(label,select,example);layout.append(attractions);
  app.append(button('← Организационные документы',()=>{location.hash='organizational-documents';},'quiet'),layout);
 }
-async function trainingTopicModule(id,openAttraction=null,audience='technical',selectedAttraction=null){
+async function trainingTopicModule(id,openAttraction=null,audience='mechanics',selectedAttraction=null){
  if(!auth.user)return accountLogin('training');
  if(audience==='cashiers')return cashierTrainingDocuments();
  const documentation=id==='documentation';
+ if(audience==='technical')audience='mechanics';
  if(!documentation&&!trainingAudiences.some(([key])=>key===audience))return trainingModule();
  const topic=documentation?['documentation','Эксплуатационная документация по аттракционам']:trainingTopics.find(([key])=>key===id);if(!topic)return trainingModule();
  const [materials,studyRows]=await Promise.all([api('/api/training-materials'),api('/api/account/documentation-studies')]);
@@ -323,7 +327,7 @@ async function trainingTopicModule(id,openAttraction=null,audience='technical',s
  const count=el('p',undefined,'fine'),list=el('div',undefined,'training-materials-list');content.append(label,search,count,list);
  const cards=[];
  for(const attraction of attractionDirectory.filter(a=>!documentation||a.id===selectedAttraction)){
-  const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id&&(!m.audience||m.audience==='general'||m.audience===audience));
+  const section=el('details',undefined,'card training-attraction-section'),files=materials.filter(m=>m.topic===id&&m.attraction===attraction.id&&(!m.audience||m.audience==='general'||m.audience===audience||(['mechanics','electricians'].includes(audience)&&m.audience==='technical')));
   section.open=documentation||attraction.id===openAttraction;section.append(el('summary',attraction.label+' · '+files.length+' '+(files.length===1?'файл':'файлов')));
   const body=el('div');body.append(el('h3',attraction.name),el('p','Эксплуатационные документы также доступны в корпоративном приложении "Парк" в разделе "Диск"','fine'));
   if(!files.length)body.append(el('p','Материалы пока не загружены.','muted'));
@@ -377,6 +381,7 @@ async function routeMainModule(){
  if(route[0]==='training'){
   if(route.length===1)return trainingModule();
   if(route[1]==='documentation'){if(route[2]&&attractionDirectory.some(a=>a.id===route[2]))return trainingTopicModule('documentation',route[2],'general',route[2]);return trainingDocumentation();}
+  if(route[1]==='technical')return route[2]?trainingTopicModule(route[2],null,'mechanics'):trainingModule('mechanics');
   if(trainingAudiences.some(([key])=>key===route[1]))return route[2]?trainingTopicModule(route[2],null,route[1]):trainingModule(route[1]);
   return trainingTopicModule(route[1]);
  }
