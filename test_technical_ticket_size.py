@@ -86,6 +86,25 @@ class TechnicalTickets(unittest.TestCase):
   modules=self.modules({'profile':json.dumps({'dept':'Служба энергетики'})},loaded)
   self.assertEqual(modules[0]['ticket_count'],70)
   self.assertEqual(modules[0]['questions'],183)
+ def test_technical_duration(self):
+  for position,bank in [('mechanic',app.MECHANIC),('electrician',app.ELECTRICIAN)]:
+   self.assertEqual(app.test_duration(bank,position),2700)
+   self.assertEqual(bank['test_seconds'],2700)
+  self.assertEqual(app.test_duration(app.CASHIER,'cashier'),1200)
+  self.assertEqual(app.test_duration(app.OPERATOR_BANKS['primary'],'operator'),1800)
+  self.assertEqual(app.test_duration(app.OPERATOR_BANKS['secondary'],'operator'),1200)
+ def test_public_technical_timer(self):
+  modules={m['id']:m for m in self.modules()}
+  for name in ['mechanic-combined','electrician-combined']:
+   self.assertEqual(modules[name]['test_seconds'],2700)
+   self.assertEqual(modules[name]['ticket_count'],70)
+  self.assertEqual(modules['cashier-basics']['test_seconds'],1200)
+ def test_uploaded_technical_timer(self):
+  for dept,bank in [('Служба энергетики',app.ELECTRICIAN),('Служба эксплуатации',app.MECHANIC)]:
+   loaded=dict(id='uploaded-test',name='Test',department=dept,bank=bank)
+   module=self.modules({'profile':json.dumps({'dept':dept})},loaded)[0]
+   self.assertEqual(module['test_seconds'],2700)
+   self.assertEqual(module['ticket_count'],70)
  def test_no_answer_leak(self):
   q=ELECTRICAL_SUPPLEMENT['questions'][0]
   public=app.public_question(q)

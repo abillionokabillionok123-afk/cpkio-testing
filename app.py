@@ -23,10 +23,10 @@ CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 CASHIER_FULL = CASHIER
 CASHIER_FULL['test_seconds']=1200
 MECHANIC = json.loads((ROOT / 'mechanic-combined.json').read_text())
-MECHANIC['test_seconds']=1200
+MECHANIC['test_seconds']=2700
 MECHANIC=configure_department_bank(MECHANIC, 'Служба эксплуатации')
 ELECTRICIAN = json.loads((ROOT / 'electrician-combined.json').read_text())
-ELECTRICIAN['test_seconds']=1200
+ELECTRICIAN['test_seconds']=2700
 ELECTRICIAN=configure_department_bank(ELECTRICIAN, 'Служба энергетики')
 
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
@@ -182,6 +182,11 @@ def timing(a):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+def test_duration(bank, position):
+    if position in ('mechanic', 'electrician'):return 2700
+    if position=='cashier':return 1200
+    return bank.get('test_seconds',1800 if position=='cleaner' else TEST_SECONDS)
 
 def ticket(attraction='seventh-heaven', position='operator', previous_attempts=()):
     if attraction == 'laguna':
@@ -404,7 +409,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 with db() as c:loaded=active_bank(c,json.loads(session['profile']).get('dept',''))
                 if loaded:
                     bank=loaded['bank'];positions=['operator','mechanic','electrician','cashier']
-                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=1200 if loaded['department'] in ('Служба кассиров','Служба эксплуатации','Служба энергетики') else bank.get('test_seconds',TEST_SECONDS),ticket_count=question_count(bank),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
+                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=test_duration(bank,TEST_SERVICES.get(loaded['department'])),ticket_count=question_count(bank),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
             return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=question_count(m['bank']) if is_question_bank_test(k) else 20 if k=='laguna' else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
@@ -625,7 +630,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 bank=loaded['bank'] if loaded else bank_for(attraction,s['position']);questions={q['id']:q for q in bank['questions']}
                 history=c.execute('SELECT a.questions FROM test_question_assignments ca JOIN attempts a ON a.id=ca.attempt_id WHERE ca.user_id=? AND ca.version=? AND a.finished IS NOT NULL ORDER BY ca.id DESC',(s['user_id'],bank['version'])).fetchall() if is_question_bank_test(attraction) else []
                 qs=[questions[i] for i in (select_questions(bank,history) if loaded else ticket(attraction,s['position'],history))];aid=secrets.token_urlsafe(16);now=int(time.time())
-                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+(1200 if s['position'] in ('cashier','mechanic','electrician') else bank.get('test_seconds',1800 if attraction=='cleaner-basics' else TEST_SECONDS)),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
+                c.execute('INSERT INTO attempts(id,session,employee,started,version,questions,answers,attraction,position,deadline,questionnaire,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,s['token'],s['employee'],now,bank['version'],json.dumps(qs,ensure_ascii=False),'{}',attraction,s['position'],now+test_duration(bank,s['position']),json.dumps(questionnaire,ensure_ascii=False),s['user_id']))
                 if is_question_bank_test(attraction):c.execute('INSERT INTO test_question_assignments(user_id,attempt_id,version) VALUES(?,?,?)',(s['user_id'],aid,bank['version']))
                 if technical:c.execute('INSERT INTO technical_assignments(user_id,position,cycle,attraction,attempt_id) VALUES(?,?,?,?,?)',(s['user_id'],s['position'],cycle,attraction,aid))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(aid,)).fetchone()
