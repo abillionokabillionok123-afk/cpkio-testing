@@ -403,3 +403,43 @@ header .corporate-label{white-space:nowrap;max-width:none;flex-shrink:0}
 .training-audience-grid>.training-audience-tile>strong{font-size:24px;text-wrap:wrap}
 @media(max-width:1100px){.training-audience-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.training-audience-grid{grid-template-columns:1fr}.training-audience-grid>.training-audience-tile{min-height:180px}}
+
+
+/* Supplied Volgograd park photograph: shared background, legible content. */
+html{background:#203d71}
+body,body.home-background,body.module-hub-background,
+body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),
+body.home-background:has(.welcome-selection){
+ min-height:100vh;
+ background:linear-gradient(90deg,rgba(10,26,55,.34),rgba(10,26,55,.13)),url('/park-wheel-background.jpg') center 38%/cover no-repeat fixed;
+}
+body::before,body.home-background::before,body:has(.survey-journey)::before,
+body:has(.survey-identity)::before,body:has(.module-selection)::before{display:none}
+body:not(.module-hub-background)>main{
+ background:rgba(248,251,253,.94);border-radius:24px;
+ margin:28px auto;padding:36px;max-width:min(1160px,calc(100% - 40px));
+}
+body.module-hub-background>header{background:rgba(12,30,61,.64);backdrop-filter:blur(10px)}
+body.module-hub-background>main{background:transparent}
+.module-hub>h1{text-shadow:0 2px 18px rgba(0,0,0,.65)}
+.main-module-path-arrow{filter:drop-shadow(0 2px 3px #102443)}
+body>.park-site-signature{display:block;max-width:none;margin:0;padding:24px 20px 30px;border:0;background:transparent;text-align:center;color:#fff;font-size:15px;line-height:1.55;text-shadow:0 1px 5px #071a37}
+.park-site-signature span{display:inline-block;max-width:100%;padding:10px 20px;background:rgba(10,26,55,.72);border:1px solid #ffffff36;border-radius:14px}
+@media(max-width:700px){
+ body,body.home-background,body.module-hub-background,body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),body.home-background:has(.welcome-selection){background-position:center top;background-attachment:scroll}
+ body:not(.module-hub-background)>main{max-width:calc(100% - 24px);margin:16px auto;padding:22px 16px;border-radius:18px}
+ body>.park-site-signature{font-size:13px;padding:18px 12px 24px}
+ .park-site-signature span{padding:10px 14px}
+}
+body>header .corporate-label,body>header .manager-icon-button,body>header #logout{color:#fff;text-shadow:0 1px 5px #102443}
+body>header #logout{border-color:#ffffff70}
+body>.park-site-signature{display:block!important}
+@media(min-width:1000px){
+ body,body.home-background,body.module-hub-background,body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),body.home-background:has(.welcome-selection){
+  background-color:#294b82;
+  background-image:linear-gradient(90deg,transparent 0,transparent 35vh,#294b82 68vh),linear-gradient(rgba(10,26,55,.18),rgba(10,26,55,.18)),url('/park-wheel-background.jpg');
+  background-position:left top,left top,left top;
+  background-size:100% 100%,100% 100%,auto 100vh;
+  background-repeat:no-repeat;background-attachment:fixed;
+ }
+}
