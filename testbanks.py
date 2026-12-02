@@ -1,7 +1,38 @@
 """Private, department-assigned question banks imported from highlighted DOCX files."""
 import hashlib,io,json,re,secrets,zipfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 W='{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+
+
+TECHNICAL_DEPARTMENTS = ('Служба эксплуатации', 'Служба энергетики')
+TECHNICAL_TICKET_COUNT = 70
+ELECTRICAL_SUPPLEMENT = json.loads((Path(__file__).parent / 'electrical-group3.json').read_text())
+
+def configure_department_bank(bank, department):
+ if department not in TECHNICAL_DEPARTMENTS:
+  return bank
+ result = dict(bank, selection=dict(bank.get('selection', {}), count=TECHNICAL_TICKET_COUNT))
+ if department == 'Служба энергетики':
+  questions = list(bank['questions'])
+  seen = {' '.join(q['question'].split()).casefold() for q in questions}
+  for q in ELECTRICAL_SUPPLEMENT['questions']:
+   key = ' '.join(q['question'].split()).casefold()
+   if key not in seen:
+    questions.append(q)
+    seen.add(key)
+  result['questions'] = questions
+  suffix = '-g3-' + ELECTRICAL_SUPPLEMENT['version'].rsplit('-', 1)[-1]
+  if not result['version'].endswith(suffix):
+   result['version'] += suffix
+ return result
+
+def question_count(bank, count=None):
+ if count is None:
+  count = len(bank['questions']) // 2 if bank.get('selection', {}).get('half') else bank.get('selection', {}).get('count', 20)
+ if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+  raise ValueError('Некорректное количество вопросов в билете')
+ return min(count, len(bank['questions']))
 
 def initialize_test_banks(c):
  c.executescript('''CREATE TABLE IF NOT EXISTS uploaded_test_banks(id TEXT PRIMARY KEY,department TEXT NOT NULL,name TEXT NOT NULL,version TEXT NOT NULL,bank TEXT NOT NULL,filename TEXT NOT NULL,data BLOB NOT NULL,size INTEGER NOT NULL,created INTEGER NOT NULL,created_by INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1);
@@ -24,7 +55,7 @@ def discard_attempt(c,aid):
 
 def active_bank(c,department):
  row=c.execute('SELECT id,department,name,version,bank FROM uploaded_test_banks WHERE department=? AND active=1 ORDER BY created DESC,id DESC LIMIT 1',(department,)).fetchone()
- return dict(row,bank=json.loads(row['bank'])) if row else None
+ return dict(row,bank=configure_department_bank(json.loads(row['bank']), department)) if row else None
 
 def module_name(c,module):
  row=c.execute('SELECT name FROM uploaded_test_banks WHERE id=?',(module,)).fetchone()
@@ -33,8 +64,8 @@ def module_name(c,module):
  qs=json.loads(old['questions']) if old else []
  return qs[0].get('test_name',module) if qs else module
 
-def select_questions(bank,previous_attempts=(),count=20):
- if bank.get('selection',{}).get('half'):count=len(bank['questions'])//2
+def select_questions(bank,previous_attempts=(),count=None):
+ count=question_count(bank,count)
  ids=[q['id'] for q in bank['questions']];counts={qid:0 for qid in ids};previous=set()
  for index,old in enumerate(previous_attempts):
   seen={q['id'] for q in json.loads(old['questions']) if q['id'] in counts}
@@ -44,7 +75,7 @@ def select_questions(bank,previous_attempts=(),count=20):
  if bank.get('selection',{}).get('gost') or bank.get('selection',{}).get('electrical'):
   quota=bank['selection'].get('gost') or bank['selection']['electrical'];topic='ГОСТ' if bank['selection'].get('gost') else 'ЭЛЕКТРОБЕЗОПАСНОСТ';questions={q['id']:q for q in bank['questions']}
   gost=[qid for qid in ids if topic in questions[qid].get('section','').upper()];other=[qid for qid in ids if qid not in set(gost)]
-  if len(gost)<quota or len(other)<count-quota:raise ValueError('В банке недостаточно вопросов для билета: нужны 5 из обязательного раздела и 15 из остальных разделов')
+  if len(gost)<quota or len(other)<count-quota:raise ValueError('В банке недостаточно вопросов для билета: нужны '+str(quota)+' из обязательного раздела и '+str(count-quota)+' из остальных разделов')
   chosen=gost[:quota];sections=list({questions[qid].get('section','') for qid in other});rng.shuffle(sections)
   if len(sections)>count-quota:raise ValueError('Слишком много разделов для одного билета')
   for section in sections:chosen.append(next(qid for qid in other if questions[qid].get('section','')==section))

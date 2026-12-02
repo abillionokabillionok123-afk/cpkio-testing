@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, quote
 from messaging import MessagingMixin, initialize_messaging, start_mail_worker
 from accounts import AccountMixin, initialize_accounts, privileged_surname
-from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions, remove_bank, discard_attempt
+from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions, remove_bank, discard_attempt, configure_department_bank, question_count
 from consent import CONSENT_VERSION, MIME as CONSENT_MIME, template_text, build_document
 
 ROOT = Path(__file__).parent
@@ -24,8 +24,10 @@ CASHIER_FULL = CASHIER
 CASHIER_FULL['test_seconds']=1200
 MECHANIC = json.loads((ROOT / 'mechanic-combined.json').read_text())
 MECHANIC['test_seconds']=1200
+MECHANIC=configure_department_bank(MECHANIC, 'Служба эксплуатации')
 ELECTRICIAN = json.loads((ROOT / 'electrician-combined.json').read_text())
 ELECTRICIAN['test_seconds']=1200
+ELECTRICIAN=configure_department_bank(ELECTRICIAN, 'Служба энергетики')
 
 INITIAL_OPERATOR = json.loads((ROOT / 'initial-operator.json').read_text())
 TOWER_BANKS = {p: json.loads((ROOT / ('tower-' + p + '.json')).read_text()) for p in ('operator', 'mechanic', 'electrician')}
@@ -364,7 +366,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             self.require_document_admin()
             with db() as c:rows=c.execute('SELECT id,department,name,filename,size,created,active,bank FROM uploaded_test_banks ORDER BY created DESC,id DESC').fetchall()
             replaced={r['department'] for r in rows}
-            return self.send(dict(departments=list(TEST_SERVICES),builtins=[f for f in builtin_test_files() if f['department'] not in replaced],banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(json.loads(r['bank'])['questions'])) for r in rows]))
+            return self.send(dict(departments=list(TEST_SERVICES),builtins=[f for f in builtin_test_files() if f['department'] not in replaced],banks=[dict(id=r['id'],department=r['department'],name=r['name'],filename=r['filename'],size=r['size'],created=r['created'],active=bool(r['active']),questions=len(configure_department_bank(json.loads(r['bank']),r['department'])['questions'])) for r in rows]))
         if path.startswith('/api/admin/test-banks/builtin/'):
             self.require_document_admin();key=path.rsplit('/',1)[1]
             entry=next((item for item in builtin_test_files() if item['id']==key),None)
@@ -373,7 +375,10 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 if active_bank(c,entry['department']):raise KeyError()
             module,position=key.split('--')
             if module.startswith('operator-'):data=(ROOT/'sources'/(module+'.docx')).read_bytes()
-            elif module in ('cashier-basics','mechanic-combined','electrician-combined','operator-primary','operator-secondary'):data=(ROOT/'sources'/('electrician-test.docx' if module=='electrician-combined' else 'mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
+            elif module in ('mechanic-combined','electrician-combined'):
+                from testbanks import export_docx
+                data=export_docx(entry['name'],bank_for(module,position))
+            elif module in ('cashier-basics','operator-primary','operator-secondary'):data=(ROOT/'sources'/('electrician-test.docx' if module=='electrician-combined' else 'mechanic-test.docx' if module=='mechanic-combined' else 'cashier-test.docx')).read_bytes()
             else:
                 from testbanks import export_docx
                 data=export_docx(entry['name'],bank_for(module,position))
@@ -399,8 +404,8 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 with db() as c:loaded=active_bank(c,json.loads(session['profile']).get('dept',''))
                 if loaded:
                     bank=loaded['bank'];positions=['operator','mechanic','electrician','cashier']
-                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=1200 if loaded['department'] in ('Служба кассиров','Служба эксплуатации','Служба энергетики') else bank.get('test_seconds',TEST_SECONDS),ticket_count=min(20,len(bank['questions'])),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
-            return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=len(m['bank']['questions'])//2 if m['bank'].get('selection',{}).get('half') else 20 if k in ('cashier-basics','mechanic-combined','electrician-combined','laguna') else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
+                    return self.send([dict(id=loaded['id'],name=loaded['name'],test_seconds=1200 if loaded['department'] in ('Служба кассиров','Служба эксплуатации','Служба энергетики') else bank.get('test_seconds',TEST_SECONDS),ticket_count=question_count(bank),price_questions=0,version=bank['version'],questions=len(bank['questions']),positions=positions,questions_by_position={p:len(bank['questions']) for p in positions})])
+            return self.send([dict(id=k,name=m['name'],test_seconds=m['bank'].get('test_seconds',1800 if k=='cleaner-basics' else TEST_SECONDS),ticket_count=question_count(m['bank']) if is_question_bank_test(k) else 20 if k=='laguna' else 15,price_questions=0,main_questions=len(CASHIER['questions']) if k=='cashier-basics' else None,version=m['bank']['version'],questions=len(m['bank']['questions']),positions=available_positions(k),questions_by_position={p:len(bank_for(k,p)['questions']) for p in available_positions(k)}) for k,m in MODULES.items() if k!='cleaner-basics' and available_positions(k)])
         if path in QUESTION_IMAGES:
             return self.send((ROOT / 'public' / path.lstrip('/')).read_bytes(), content_type='image/jpeg')
         if path in ('/','/admin','/style.css','/laguna-course.css','/app.js','/laguna-course.js','/accounts.js','/module-laguna.jpg','/module-seventh-heaven.jpg','/module-drop-tower.jpg','/module-russian-coaster.jpg','/module-mill.jpg','/module-initial-operator.jpg','/roboto.woff','/identity-background.jpg','/tests-background.jpg','/survey-background.jpg','/park-background.jpg','/park-logo.png','/welcome-hero.jpg','/role-operator.jpg','/role-mechanic.jpg','/role-electrician.jpg','/role-cashier.jpg','/role-cleaner.jpg') or path in LAGUNA_COURSE_IMAGES:
@@ -530,12 +535,12 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             try:raw=base64.b64decode(encoded,validate=True)
             except (ValueError,TypeError):raise ValueError('Не удалось прочитать файл')
             if not raw or len(raw)>TRAINING_MAX_BYTES:raise ValueError('Размер файла: до 20 МБ')
-            bank=parse_docx(raw,filename)
+            bank=configure_department_bank(parse_docx(raw,filename),department)
             if department=='Служба эксплуатации':
-                bank['selection']={'gost':5,'all_sections':True}
+                bank['selection']={'gost':5,'all_sections':True,'count':70}
                 select_questions(bank)
             if department=='Служба энергетики':
-                bank['selection']={'electrical':5,'all_sections':True}
+                bank['selection']={'electrical':5,'all_sections':True,'count':70}
                 select_questions(bank)
             key='uploaded-'+secrets.token_hex(12)
             with db() as c:
@@ -544,7 +549,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
                 for old in c.execute('SELECT a.id,a.position,u.profile FROM attempts a JOIN account_users u ON u.id=a.user_id WHERE a.finished IS NULL').fetchall():
                     if old['position']==TEST_SERVICES[department] and json.loads(old['profile']).get('dept')==department:discard_attempt(c,old['id'])
                 c.execute('INSERT INTO uploaded_test_banks(id,department,name,version,bank,filename,data,size,created,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',(key,department,name.strip() or 'Тестирование · '+department,bank['version'],json.dumps(bank,ensure_ascii=False),filename,raw,len(raw),int(time.time()),session['user_id']))
-            return self.send(dict(id=key,questions=len(bank['questions']),ticket_count=min(20,len(bank['questions']))),201)
+            return self.send(dict(id=key,questions=len(bank['questions']),ticket_count=question_count(bank)),201)
         if path in ('/api/admin/training-materials/upload','/api/admin/training-materials/replace'):
             self.require_document_admin(mutation=True)
             replacing=path.endswith('/replace');old=None

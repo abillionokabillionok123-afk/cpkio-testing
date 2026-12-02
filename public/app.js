@@ -27,7 +27,7 @@ function chooseModule(){
  title('Выберите тест',auth.employee+' · '+positions[auth.position]);app.classList.add('module-selection');app.querySelector('.eyebrow')?.remove();
  const available=modules.filter(m=>m.positions.includes(auth.position));
  if(!available.length){app.append(el('section','Тесты для этой должности готовятся.','card'));return;}
- const f=el('form',undefined,'card');f.append(el('p',auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Остальные тесты операторов, механиков и электриков: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
+ const f=el('form',undefined,'card');f.append(el('p',auth.position==='cleaner'?'Тест содержит 15 вопросов с выбором одного ответа. Время — 30 минут. Проверка автоматическая. Отсчёт начнётся после нажатия кнопки. Неотправленные ответы после истечения времени получат 0 баллов.':'Время прохождения — 10 минут. Ледовый каток Лагуна: 20 вопросов (18 тестовых и 2 ситуации). Для механиков и электриков: 70 вопросов, 20 минут. Остальные тесты операторов: 15 вопросов. Первичная аттестация проверяется автоматически; в остальных билетах на 15 вопросов — 13 тестовых и 2 ситуации. Отсчёт начнётся после нажатия кнопки. По истечении времени сохранятся отправленные ответы, неотправленные получат 0 баллов.','muted'));
  const grid=el('div',undefined,'attraction-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Выбор теста');let selected=null,opening=false;const choices=[];
  const submit=el('button','Продолжить →','full');submit.type='submit';submit.disabled=true;
  for(const [i,m] of available.entries()){
@@ -67,7 +67,7 @@ function login(selectedPosition){
  const heading=el('div',undefined,'welcome-heading');
  const greeting=el('section',undefined,'welcome-greeting'),greetingTitle=el('h2','Уважаемый сотрудник!');
  greetingTitle.id='welcome-greeting-title';greeting.setAttribute('aria-labelledby',greetingTitle.id);
- const format=el('p');format.append('Оценка проводится в форме тестирования — теста из ',el('strong','15–20 вопросов'),'.');
+ const format=el('p');format.append('Оценка проводится в форме тестирования — теста из ',el('strong','70 вопросов для механиков и электриков; объём остальных тестов указан перед началом'),'.');
  const rules=el('p',undefined,'welcome-test-rules');rules.append('Для успешного прохождения теста отводится ',el('strong','ограниченное количество времени'),'.');
  greeting.append(greetingTitle,el('p','Настоящий модуль предназначен для оценки знаний по направлениям, соответствующим Вашей должности.'),format,rules,el('p','Будьте внимательны!','welcome-attention'),el('p','Успешного прохождения тестирования!','welcome-wish'));
  const message=el('div',undefined,'welcome-message');message.append(heading,greeting);intro.append(message);
