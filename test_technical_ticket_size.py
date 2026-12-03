@@ -24,7 +24,7 @@ class TechnicalTickets(unittest.TestCase):
     self.assertEqual(available, selected)
    history.insert(0, {'questions': json.dumps([questions[qid] for qid in chosen])})
  def test_mechanics_70(self):
-  self.assertEqual(len(app.MECHANIC['questions']), 119)
+  self.assertEqual(len(app.MECHANIC['questions']), 353)
   self.check_ticket(app.MECHANIC, 70, 'ГОСТ')
  def test_electricians_70_and_supplement(self):
   self.assertEqual(len(app.ELECTRICIAN['questions']), 230)
@@ -79,7 +79,7 @@ class TechnicalTickets(unittest.TestCase):
  def test_public_module_counts(self):
   modules={m['id']:m for m in self.modules()}
   self.assertEqual((modules['electrician-combined']['questions'],modules['electrician-combined']['ticket_count']), (230,70))
-  self.assertEqual((modules['mechanic-combined']['questions'],modules['mechanic-combined']['ticket_count']), (119,70))
+  self.assertEqual((modules['mechanic-combined']['questions'],modules['mechanic-combined']['ticket_count']), (353,70))
   self.assertEqual(modules['cashier-basics']['ticket_count'],20)
  def test_uploaded_module_counts(self):
   loaded=dict(id='uploaded-test',name='Test',department='Служба энергетики',bank=app.ELECTRICIAN)
@@ -126,11 +126,28 @@ class TechnicalTickets(unittest.TestCase):
    self.assertEqual(len(q['options']),4)
    self.assertEqual(sum(o['id']==q['answer'] for o in q['options']),1)
    self.assertNotIn('answer',app.public_question(q))
+ def test_mechanic_import_and_ticket_variety(self):
+  bank=app.MECHANIC
+  imported=[q for q in bank['questions'] if q['id'].startswith('MECH-')]
+  self.assertEqual(len(imported),234)
+  for q in imported:
+   self.assertEqual(len(q['options']),4)
+   self.assertIn(q['answer'],[o['id'] for o in q['options']])
+  byid={q['id']:q for q in bank['questions']};history=[];seen=set();previous=set()
+  for _ in range(20):
+   ticket=select_questions(bank,history);chosen=set(ticket)
+   self.assertEqual(len(chosen),70)
+   self.assertNotEqual(chosen,previous)
+   self.assertLess(len(chosen & previous),60)
+   seen.update(chosen);previous=chosen
+   history.insert(0,{'questions':json.dumps([byid[k] for k in ticket])})
+  self.assertEqual(seen,set(byid))
  def test_modified_python_syntax(self):
   for filename in ['app.py','testbanks.py']:
    ast.parse(Path(filename).read_text(), filename=filename)
 
 if __name__=='__main__':
  unittest.main()
+
 
 
