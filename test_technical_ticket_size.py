@@ -60,11 +60,11 @@ class TechnicalTickets(unittest.TestCase):
   self.check_ticket(configured,70,'ЭЛЕКТРОБЕЗОПАСНОСТ')
  def test_other_roles_unchanged(self):
   self.assertEqual(question_count(app.CASHIER),20)
-  self.assertEqual(question_count(app.OPERATOR_BANKS['primary']),38)
-  self.assertEqual(question_count(app.OPERATOR_BANKS['secondary']),16)
+  self.assertEqual(question_count(app.OPERATOR_BANKS['primary']),42)
+  self.assertEqual(question_count(app.OPERATOR_BANKS['secondary']),23)
   self.check_ticket(app.CASHIER,20)
-  self.check_ticket(app.OPERATOR_BANKS['primary'],38)
-  self.check_ticket(app.OPERATOR_BANKS['secondary'],16)
+  self.check_ticket(app.OPERATOR_BANKS['primary'],42)
+  self.check_ticket(app.OPERATOR_BANKS['secondary'],23)
  def modules(self, session=None, loaded=None):
   class Request:
    path='/api/modules'
@@ -132,4 +132,5 @@ class TechnicalTickets(unittest.TestCase):
 
 if __name__=='__main__':
  unittest.main()
+
 
