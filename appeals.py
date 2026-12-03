@@ -1,6 +1,24 @@
 """Completed-test error review and employee appeals. No answer keys for active tests."""
 import json,secrets,time
 
+def correct_answer(q,value):
+ expected=q.get('answer')
+ if isinstance(expected,list):
+  return isinstance(value,list) and all(isinstance(v,str) for v in value) and len(value)==len(set(value)) and set(value)==set(expected)
+ return value==expected
+
+def answer_text(q,value):
+ if isinstance(value,list):return '; '.join(answer_text(q,v) for v in value)
+ return next((o['id']+') '+o['text'] for o in q.get('options',[]) if o['id']==value),'Ответ не дан' if value is None else str(value))
+
+def validate_answer(q,value):
+ if q.get('multiple'):
+  if not isinstance(value,list) or not value or len(value)>len(q['options']) or not all(isinstance(v,str) for v in value) or len(value)!=len(set(value)) or not set(value)<=set(o['id'] for o in q['options']):raise ValueError('Выберите один или несколько вариантов ответа')
+  return value
+ if not isinstance(value,str) or not value.strip() or len(value)>4000:raise ValueError('Введите ответ длиной до 4000 символов')
+ if q['options'] and value not in [o['id'] for o in q['options']]:raise ValueError('Выберите вариант ответа')
+ return value.strip()
+
 def initialize_appeals(c):
  c.executescript('''CREATE TABLE IF NOT EXISTS test_appeals(id TEXT PRIMARY KEY,attempt_id TEXT NOT NULL,question_id TEXT NOT NULL,user_id INTEGER NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',reply TEXT NOT NULL DEFAULT '',reviewed INTEGER,reviewer INTEGER,UNIQUE(attempt_id,question_id,user_id));
  CREATE INDEX IF NOT EXISTS test_appeals_created ON test_appeals(created);''')
@@ -11,9 +29,8 @@ def error_review(a):
  for n,q in enumerate(json.loads(a['questions']),1):
   key=str(q['id']);value=answers.get(key);review=reviews.get(key)
   if q.get('options'):
-   if value==q['answer']:continue
-   text=lambda val:next((o['id']+') '+o['text'] for o in q['options'] if o['id']==val),'Ответ не дан' if val is None else str(val))
-   correct=text(q['answer']);own=text(value)
+   if correct_answer(q,value):continue
+   correct=answer_text(q,q['answer']);own=answer_text(q,value)
   else:
    if value is not None and (review is None or review.get('score',0)>0):continue
    correct=q.get('criteria') or 'Эталон не указан. Обратитесь к руководителю.';own=value or 'Ответ не дан'
@@ -54,3 +71,4 @@ class AppealsMixin:
    if not row:raise KeyError('Обращение не найдено')
    c.execute("UPDATE test_appeals SET status='reviewed',reply=?,reviewed=?,reviewer=? WHERE id=?",(reply.strip(),now,s['user_id'],key))
   self.send({'ok':True});return True
+

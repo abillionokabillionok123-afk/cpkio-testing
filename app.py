@@ -5,7 +5,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, quote
-from appeals import AppealsMixin, initialize_appeals, error_review
+from appeals import AppealsMixin, initialize_appeals, error_review, correct_answer, validate_answer
 from messaging import MessagingMixin, initialize_messaging, start_mail_worker
 from accounts import AccountMixin, initialize_accounts, privileged_surname
 from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions, remove_bank, discard_attempt, configure_department_bank, question_count
@@ -213,14 +213,14 @@ def ticket(attraction='seventh-heaven', position='operator', previous_attempts=(
     return required_closed + rng.sample([i for i in closed if i not in required_closed], 13-len(required_closed)) + required_open + rng.sample([i for i in opened if i not in required_open], 2-len(required_open))
 
 def public_question(q):
-    return {k: q[k] for k in ('id','question','options','image','image_caption') if k in q}
+    return {k: q[k] for k in ('id','question','options','image','image_caption','multiple') if k in q}
 
 def summary(a):
     qs = json.loads(a['questions']); answers = json.loads(a['answers']); reviews = json.loads(a['reviews'])
     correct = evaluated = pending = 0
     for q in qs:
         if q['options']:
-            evaluated += 1; correct += answers.get(str(q['id'])) == q['answer']
+            evaluated += 1; correct += correct_answer(q,answers.get(str(q['id'])))
         elif str(q['id']) in reviews:
             evaluated += 1; correct += reviews[str(q['id'])]['score']
         elif str(q['id']) in answers:
@@ -228,7 +228,7 @@ def summary(a):
         else:
             evaluated += 1
     answered=sum(str(q['id']) in answers for q in qs)
-    incorrect=sum(str(q['id']) in answers and (answers[str(q['id'])]!=q['answer'] if q['options'] else str(q['id']) in reviews and reviews[str(q['id'])]['score']==0) for q in qs)
+    incorrect=sum(str(q['id']) in answers and (not correct_answer(q,answers[str(q['id'])]) if q['options'] else str(q['id']) in reviews and reviews[str(q['id'])]['score']==0) for q in qs)
     return dict(correct=correct,evaluated=evaluated,pending=pending,total=len(qs),answered=answered,incorrect=incorrect,unanswered=len(qs)-answered,
                 percent=round(correct/evaluated*100) if evaluated else None)
 
@@ -383,7 +383,9 @@ class Handler(AppealsMixin, MessagingMixin, AccountMixin, BaseHTTPRequestHandler
             with db() as c:
                 if active_bank(c,entry['department']):raise KeyError()
             module,position=key.split('--')
-            if module.startswith('operator-'):data=(ROOT/'sources'/(module+'.docx')).read_bytes()
+            if module.startswith('operator-'):
+                from testbanks import export_docx
+                data=export_docx(entry['name'],bank_for(module,position))
             elif module in ('mechanic-combined','electrician-combined'):
                 from testbanks import export_docx
                 data=export_docx(entry['name'],bank_for(module,position))
@@ -663,10 +665,8 @@ class Handler(AppealsMixin, MessagingMixin, AccountMixin, BaseHTTPRequestHandler
                 if a['finished']:raise ValueError('Попытка уже завершена')
                 qs=json.loads(a['questions']);ans=json.loads(a['answers']);q=qs[len(ans)]
                 if p.get('question')!=q['id']: raise ValueError('Вопрос уже обработан. Обновите страницу.')
-                answer=p.get('answer')
-                if not isinstance(answer,str) or not answer.strip() or len(answer)>4000:raise ValueError('Введите ответ длиной до 4000 символов')
-                if q['options'] and answer not in [o['id'] for o in q['options']]:raise ValueError('Выберите вариант ответа')
-                ans[str(q['id'])]=answer.strip();finished=int(time.time()) if len(ans)==len(qs) else None
+                answer=validate_answer(q,p.get('answer'))
+                ans[str(q['id'])]=answer;finished=int(time.time()) if len(ans)==len(qs) else None
                 c.execute('UPDATE attempts SET answers=?,finished=? WHERE id=?',(json.dumps(ans,ensure_ascii=False),finished,a['id']))
                 a=c.execute('SELECT * FROM attempts WHERE id=?',(a['id'],)).fetchone()
             return self.send(self.attempt_view(a))
@@ -707,6 +707,7 @@ if __name__=='__main__':
     initialize()
     start_mail_worker(db)
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
 
 
 

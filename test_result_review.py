@@ -66,3 +66,29 @@ class ReviewTests(unittest.TestCase):
   self.assertEqual(self.c.execute('SELECT status,reply FROM test_appeals').fetchone()['reply'],'Reviewed')
   self.assertEqual(json.loads(self.row()['answers'])['q1'],'А')
 if __name__=='__main__':unittest.main()
+
+class OperatorCorrections(unittest.TestCase):
+ def test_five_corrections_and_multi_choice(self):
+  import app
+  from appeals import correct_answer,validate_answer,error_review
+  bank=app.OPERATOR_BANKS['primary'];qs={q['id'].rsplit('-',1)[-1]:q for q in bank['questions']}
+  for n,a in [('053','А'),('040','Б'),('071','Г'),('072','Б')]:self.assertEqual(qs[n]['answer'],a)
+  self.assertEqual(qs['072']['options'][1]['text'],'Отказать, так как сопровождение до 10 лет')
+  q=qs['012'];self.assertTrue(q['multiple']);self.assertEqual(q['answer'],['А','Б'])
+  self.assertEqual(app.public_question(q)['multiple'],True);self.assertNotIn('answer',app.public_question(q))
+  self.assertTrue(correct_answer(q,['Б','А']))
+  for given in [['А'],['Б'],['А','Б','В'],['А','А'],None,'А']:
+   self.assertFalse(correct_answer(q,given))
+  for bad in [[],['unknown'],['А','А'],'А',None,[{}]]:
+   with self.assertRaises(ValueError):validate_answer(q,bad)
+  self.assertEqual(validate_answer(q,['Б','А']),['Б','А'])
+  row=dict(finished=100,questions=json.dumps([q]),answers=json.dumps({q['id']:['А']}),reviews='{}')
+  self.assertEqual(app.summary(row)['correct'],0)
+  review=error_review(row)[0];self.assertIn('шлеме',review['correct_answer']);self.assertIn('закрытой обуви',review['correct_answer'])
+  row['answers']=json.dumps({q['id']:['Б','А']});self.assertEqual(app.summary(row)['correct'],1);self.assertEqual(error_review(row),[])
+ def test_word_export_multiple_answers(self):
+  import app,io,zipfile
+  from testbanks import export_docx
+  q=next(q for q in app.OPERATOR_BANKS['primary']['questions'] if q.get('multiple'))
+  with zipfile.ZipFile(io.BytesIO(export_docx('Test',{'questions':[q]}))) as z:
+   self.assertEqual(z.read('word/document.xml').count(b'w:highlight'),2)

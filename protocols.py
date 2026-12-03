@@ -1,5 +1,6 @@
 """Administrator-only Word protocols built from immutable attempt snapshots."""
 import io,json,zipfile
+from appeals import correct_answer
 from datetime import datetime,timezone,timedelta
 from xml.sax.saxutils import escape
 
@@ -31,6 +32,7 @@ def build_protocol(attempt,module_name,stats,department='',position_name=''):
  for index,q in enumerate(questions,1):
   key=str(q['id']);given=answers.get(key);options=q.get('options',[]);expected=q.get('answer') or q.get('criteria','')
   def answer_text(value):
+   if isinstance(value,list):return '; '.join(answer_text(v) for v in value)
    option=next((o for o in options if o['id']==value),None)
    return option['id']+') '+option['text'] if option else str(value or 'Ответ не дан')
   p(str(index)+'. '+q['question'],bold=True,keep=True)
@@ -38,7 +40,7 @@ def build_protocol(attempt,module_name,stats,department='',position_name=''):
   p('Ответ сотрудника: '+answer_text(given),keep=True)
   p(('Правильный ответ: ' if options else 'Критерии правильного ответа: ')+answer_text(expected),keep=True)
   if given is None:outcome='Ответ не дан'
-  elif options:outcome='Правильно' if given==q.get('answer') else 'Неправильно'
+  elif options:outcome='Правильно' if correct_answer(q,given) else 'Неправильно'
   elif key not in reviews:outcome='Ожидает проверки руководителем'
   else:outcome='Оценка руководителя: '+str(reviews[key]['score'])+' из 1'+(' · '+reviews[key]['note'] if reviews[key].get('note') else '')
   p('Результат: '+outcome,'Source')
@@ -55,3 +57,4 @@ def build_protocol(attempt,module_name,stats,department='',position_name=''):
   z.writestr('word/_rels/document.xml.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
   z.writestr('word/document.xml',document);z.writestr('word/styles.xml',styles);z.writestr('docProps/core.xml',core)
  return output.getvalue()
+

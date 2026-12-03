@@ -145,7 +145,7 @@ def export_docx(title,bank):
  paragraph(title)
  for index,q in enumerate(bank['questions'],1):
   paragraph(str(index)+'. '+q['question'])
-  for option in q.get('options',[]):paragraph(option['id']+') '+option['text'],option['id']==q.get('answer'))
+  for option in q.get('options',[]):paragraph(option['id']+') '+option['text'],option['id'] in (q.get('answer') if isinstance(q.get('answer'),list) else [q.get('answer')]))
   if not q.get('options'):paragraph('Критерии ответа: '+str(q.get('criteria','')))
  document='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+''.join(paragraphs)+'<w:sectPr/></w:body></w:document>'
  output=io.BytesIO()
@@ -154,3 +154,4 @@ def export_docx(title,bank):
   archive.writestr('_rels/.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
   archive.writestr('word/document.xml',document)
  return output.getvalue()
+
