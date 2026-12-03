@@ -27,7 +27,7 @@ class TechnicalTickets(unittest.TestCase):
   self.assertEqual(len(app.MECHANIC['questions']), 353)
   self.check_ticket(app.MECHANIC, 70, 'ГОСТ')
  def test_electricians_70_and_supplement(self):
-  self.assertEqual(len(app.ELECTRICIAN['questions']), 230)
+  self.assertEqual(len(app.ELECTRICIAN['questions']), 302)
   self.check_ticket(app.ELECTRICIAN, 70, 'ЭЛЕКТРОБЕЗОПАСНОСТ')
   self.assertEqual(len(ELECTRICAL_SUPPLEMENT['questions']), 73)
   self.assertEqual([q['source_question_number'] for q in ELECTRICAL_SUPPLEMENT['questions']], list(range(1,74)))
@@ -48,7 +48,7 @@ class TechnicalTickets(unittest.TestCase):
   self.assertEqual(first,second)
   duplicate=copy.deepcopy(raw)
   duplicate['questions'].append(copy.deepcopy(ELECTRICAL_SUPPLEMENT['questions'][0]))
-  self.assertEqual(len(configure_department_bank(duplicate,'Служба энергетики')['questions']),230)
+  self.assertEqual(len(configure_department_bank(duplicate,'Служба энергетики')['questions']),302)
  def test_uploaded_bank_policy(self):
   raw=json.loads(Path('mechanic-combined.json').read_text())
   configured=configure_department_bank(raw,'Служба эксплуатации')
@@ -78,14 +78,14 @@ class TechnicalTickets(unittest.TestCase):
   return request.result
  def test_public_module_counts(self):
   modules={m['id']:m for m in self.modules()}
-  self.assertEqual((modules['electrician-combined']['questions'],modules['electrician-combined']['ticket_count']), (230,70))
+  self.assertEqual((modules['electrician-combined']['questions'],modules['electrician-combined']['ticket_count']), (302,70))
   self.assertEqual((modules['mechanic-combined']['questions'],modules['mechanic-combined']['ticket_count']), (353,70))
   self.assertEqual(modules['cashier-basics']['ticket_count'],20)
  def test_uploaded_module_counts(self):
   loaded=dict(id='uploaded-test',name='Test',department='Служба энергетики',bank=app.ELECTRICIAN)
   modules=self.modules({'profile':json.dumps({'dept':'Служба энергетики'})},loaded)
   self.assertEqual(modules[0]['ticket_count'],70)
-  self.assertEqual(modules[0]['questions'],230)
+  self.assertEqual(modules[0]['questions'],302)
  def test_technical_duration(self):
   for position,bank in [('mechanic',app.MECHANIC),('electrician',app.ELECTRICIAN)]:
    self.assertEqual(app.test_duration(bank,position),2700)
@@ -112,16 +112,16 @@ class TechnicalTickets(unittest.TestCase):
   self.assertNotIn('source',public)
  def test_approved_docx_range_import(self):
   raw=json.loads(Path('electrician-combined.json').read_text())
-  record=raw['imports'][-1]
+  record=raw['imports'][0]
   self.assertEqual(record['number_range'],[1,109])
   self.assertEqual(len(record['selected_numbers']),63)
   self.assertEqual(len(record['existing_numbers']),16)
-  imported=[q for q in raw['questions'] if q['id'].startswith('EL340-')]
+  imported=[q for q in raw['questions'] if q['id'].startswith('EL340-b7c177e64b10-')]
   self.assertEqual(len(imported),47)
   self.assertEqual([q['source_question_number'] for q in imported],record['added_numbers'])
   self.assertEqual(set(record['selected_numbers']),set(record['added_numbers']) | set(record['existing_numbers']))
   self.assertTrue(all(1<=n<=109 for n in record['selected_numbers']))
-  self.assertEqual(len({q['id'] for q in app.ELECTRICIAN['questions']}),230)
+  self.assertEqual(len({q['id'] for q in app.ELECTRICIAN['questions']}),302)
   for q in imported:
    self.assertEqual(len(q['options']),4)
    self.assertEqual(sum(o['id']==q['answer'] for o in q['options']),1)
@@ -141,6 +141,25 @@ class TechnicalTickets(unittest.TestCase):
    self.assertLess(len(chosen & previous),60)
    seen.update(chosen);previous=chosen
    history.insert(0,{'questions':json.dumps([byid[k] for k in ticket])})
+  self.assertEqual(seen,set(byid))
+ def test_electrician_new_file_and_rotation(self):
+  raw=json.loads(Path('electrician-combined.json').read_text());record=raw['imports'][-1]
+  self.assertEqual(len(record['selected_numbers']),145)
+  self.assertEqual(len(record['added_numbers']),72)
+  self.assertEqual(len(record['existing_numbers']),73)
+  self.assertEqual(len(record['updated_ids']),3)
+  imported=[q for q in raw['questions'] if q['id'].startswith('EL340-2187c0842fd8-')]
+  self.assertEqual(len(imported),72)
+  self.assertEqual([q['source_question_number'] for q in imported],record['added_numbers'])
+  self.assertEqual([q['source_question_number'] for q in imported if len(q['options'])==3],[215,276])
+  for q in imported:
+   self.assertIn(q['answer'],[o['id'] for o in q['options']])
+   self.assertNotIn('answer',app.public_question(q))
+  bank=app.ELECTRICIAN;byid={q['id']:q for q in bank['questions']};history=[];seen=set();previous=set()
+  for _ in range(20):
+   chosen=set(select_questions(bank,history));self.assertEqual(len(chosen),70)
+   self.assertNotEqual(chosen,previous);seen.update(chosen);previous=chosen
+   history.insert(0,{'questions':json.dumps([byid[k] for k in chosen])})
   self.assertEqual(seen,set(byid))
  def test_modified_python_syntax(self):
   for filename in ['app.py','testbanks.py']:
