@@ -175,11 +175,15 @@ function confirmDeleteAttempt(a){
  const controls=el('div',undefined,'delete-controls'),cancel=button('Отмена',()=>d.close(),'quiet'),confirm=button('Удалить результат',async()=>{await api('/api/admin/delete-attempt',{attempt:a.id,confirmation:a.id});d.close();await dashboard();},'danger');
  controls.append(cancel,confirm);d.append(controls);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();cancel.focus();
 }
+function attemptResultState(a, passPercent){
+ if(!a.finished||a.pending||!a.total)return '';
+ return a.correct*100>=passPercent*a.total?'passed':'failed';
+}
 async function dashboard(){
  const [rows,analytics]=await Promise.all([api('/api/admin/attempts'),api('/api/admin/analytics')]);title('Результаты команды','Все аттракционы · Время указано по Москве');const header=el('div',undefined,'admin-head');header.append(el('p',`${rows.length} последних попыток · свободные ответы проверяются вручную`,'muted'));const link=el('a','Скачать все результаты · CSV','button');link.href='/api/admin/export';link.download='cpkio-results.csv';header.append(link);const trainingLink=el('a','Управление учебными материалами','button quiet');trainingLink.href='/#training';header.append(trainingLink);app.append(header);renderAnalytics(analytics);
  if(!rows.length){app.append(el('div','Попыток пока нет. Передайте сотрудникам адрес сайта.','card empty'));return;}
  const scroll=el('div',undefined,'card scroll'),table=el('table'),head=el('tr');for(const t of ['Сотрудник','Должность','Аттракцион','Начало','Время','Статус','Результат','Проверка'])head.append(el('th',t));table.append(head);
- for(const a of rows){const tr=el('tr');for(const t of [a.employee,a.position_name,a.attraction_name,formatDate(a.started),duration(a.duration),!a.finished?'В процессе':a.timed_out?(a.pending?'Время истекло · на проверке':'Время истекло'):a.pending?'Ожидает проверки':'Проверено',a.finished?`${a.correct}/${a.evaluated}`:'—'])tr.append(el('td',t));const cell=el('td');if(a.finished){const protocol=el('a','Протокол · Word','button quiet');protocol.href='/api/admin/protocol/'+a.id;protocol.download='Протокол тестирования.docx';cell.append(protocol);}if(a.finished)cell.append(button(a.pending?`Проверить (${a.pending})`:'Открыть',()=>review(a.id),'quiet'),button('Удалить',()=>confirmDeleteAttempt(a),'quiet danger-text'));tr.append(cell);table.append(tr);}scroll.append(table);app.append(scroll);
+ for(const a of rows){const state=attemptResultState(a,analytics.pass_percent),tr=el('tr',undefined,state?'attempt-result-'+state:undefined);for(const t of [a.employee,a.position_name,a.attraction_name,formatDate(a.started),duration(a.duration),!a.finished?'В процессе':a.timed_out?(a.pending?'Время истекло · на проверке':'Время истекло'):a.pending?'Ожидает проверки':'Проверено',a.finished?`${a.correct}/${a.evaluated}`:'—'])tr.append(el('td',t));if(state)tr.children[6].append(el('span',state==='passed'?'Сдал':'Не сдал','attempt-result-badge'));const cell=el('td');if(a.finished){const protocol=el('a','Протокол · Word','button quiet');protocol.href='/api/admin/protocol/'+a.id;protocol.download='Протокол тестирования.docx';cell.append(protocol);}if(a.finished)cell.append(button(a.pending?`Проверить (${a.pending})`:'Открыть',()=>review(a.id),'quiet'),button('Удалить',()=>confirmDeleteAttempt(a),'quiet danger-text'));tr.append(cell);table.append(tr);}scroll.append(table);app.append(scroll);
 }
 async function review(id){const a=await api('/api/admin/attempt/'+id);title(a.employee,a.attraction_name+' · Попытка '+a.id+' · Банк '+a.version);app.append(button('← Все результаты',dashboard,'quiet'));if(a.questionnaire&&Object.keys(a.questionnaire).length){const fields=await api('/api/questionnaire-fields'),survey=el('section',undefined,'card');survey.append(el('h2','Анкета сотрудника'));const list=el('dl',undefined,'questionnaire-answers');for(const field of fields){if(field.key.startsWith('parent_'))continue;list.append(el('dt',field.label),el('dd',a.questionnaire[field.key]||'—'));}if(a.questionnaire.parents||Object.keys(a.questionnaire).some(k=>k.startsWith('parent_'))){const parents=parentTable();for(const [key,cell] of Object.entries(parents.cells))cell.textContent=a.questionnaire[key]||'—';list.append(el('dt','Контактные данные родителей'));const parentAnswer=el('dd');if(a.questionnaire.parents)parentAnswer.append(el('p',a.questionnaire.parents));else parentAnswer.append(parents.table);list.append(parentAnswer);}if(a.questionnaire.personal_data_consent?.accepted){const consent=a.questionnaire.personal_data_consent;list.append(el('dt','Согласие на обработку персональных данных'),el('dd','Подтверждено '+formatDate(consent.accepted_at)+' · Версия документа: '+consent.version));}survey.append(list);app.append(survey);}else app.append(el('p','Анкета отсутствует: результат сохранён до введения обязательной анкеты.','fine'));
  for(const q of a.questions){const card=el('section',undefined,'card review');card.append(el('h3',q.question));questionImage(card,q);const given=a.answers[q.id];const opt=q.options.find(x=>x.id===given);card.append(el('p','Ответ сотрудника: '+(Array.isArray(given)?given.map(id=>{const o=q.options.find(x=>x.id===id);return o?id+'. '+o.text:id;}).join('; '):(opt?opt.id+'. '+opt.text:(given||'Не отправлен — 0 баллов'))),'answer-text'));const expected=q.options.find(x=>x.id===q.answer);card.append(el('p','Эталон: '+(Array.isArray(q.answer)?q.answer.map(id=>{const o=q.options.find(x=>x.id===id);return o?id+'. '+o.text:id;}).join('; '):(expected?expected.id+'. '+expected.text:q.criteria))),el('p',q.source,'fine'));
@@ -235,7 +239,7 @@ function trainingModule(audience=null){
   item.append(el('strong',name),el('span','→','training-topic-arrow'));list.append(item);
  }
  app.append(button(selected?'← К подразделам обучения':'← На главную',()=>{location.hash=selected?'training':'';},'quiet'));
- if(audience==='operators')app.append(LagunaCourse.card(auth.user),el('h2','Общие учебные материалы'));
+ if(audience==='operators')app.append(LagunaCourse.card(auth.user),SnowCourse.card(auth.user),el('h2','Общие учебные материалы'));
  app.append(list);
 }
 
@@ -382,6 +386,7 @@ async function routeMainModule(){
  if(location.pathname==='/admin')return managerCabinet();
  const route=location.hash.slice(1).split('/');
  if(route[0]==='training'){
+  if(route[1]==='operators'&&route[2]==='snow-course'){if(!auth.user)return accountLogin('training');title('Снежные горки','Курс для оператора-контролера');app.querySelector('.eyebrow')?.remove();return SnowCourse.render(app,auth.user);}
   if(route[1]==='operators'&&route[2]==='laguna-course'){if(!auth.user)return accountLogin('training');title('Каток Лагуна','Курс для оператора-контролера');app.querySelector('.eyebrow')?.remove();return LagunaCourse.render(app,auth.user);}
   if(route.length===1)return trainingModule();
   if(route[1]==='documentation'){if(route[2]&&attractionDirectory.some(a=>a.id===route[2]))return trainingTopicModule('documentation',route[2],'general',route[2]);return trainingDocumentation();}
@@ -442,4 +447,3 @@ async function managerTestAppeals(){
   const form=el('form'),label=el('label','Ответ сотруднику'),text=el('textarea');text.id='reply-'+a.id;label.htmlFor=text.id;text.required=true;text.maxLength=3000;text.value=a.reply||'';const save=el('button',a.status==='pending'?'Сохранить ответ и завершить рассмотрение':'Обновить ответ');save.type='submit';form.append(label,text,el('p','Ответ сохранится в разборе ошибок сотрудника. Оценка автоматически не меняется.','fine'),save);form.onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/admin/test-appeals/reply',{id:a.id,reply:text.value});await managerTestAppeals();},save);};card.append(form);app.append(card);
  }
 }
-
