@@ -411,7 +411,7 @@ body,body.home-background,body.module-hub-background,
 body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),
 body.home-background:has(.welcome-selection){
  min-height:100vh;
- background:linear-gradient(90deg,rgba(10,26,55,.34),rgba(10,26,55,.13)),url('/park-wheel-background.jpg') center 38%/cover no-repeat fixed;
+ background:linear-gradient(rgba(10,26,55,.25),rgba(10,26,55,.25)),url('/park-wheel-background.jpg?v=20261203') center center/cover no-repeat fixed;
 }
 body::before,body.home-background::before,body:has(.survey-journey)::before,
 body:has(.survey-identity)::before,body:has(.module-selection)::before{display:none}
@@ -434,12 +434,6 @@ body>.park-site-signature{display:block;max-width:none;margin:0;padding:24px 20p
 body>header .corporate-label,body>header .manager-icon-button,body>header #logout{color:#fff;text-shadow:0 1px 5px #102443}
 body>header #logout{border-color:#ffffff70}
 body>.park-site-signature{display:block!important}
-@media(min-width:1000px){
- body,body.home-background,body.module-hub-background,body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),body.home-background:has(.welcome-selection){
-  background-color:#294b82;
-  background-image:linear-gradient(90deg,transparent 0,transparent 35vh,#294b82 68vh),linear-gradient(rgba(10,26,55,.18),rgba(10,26,55,.18)),url('/park-wheel-background.jpg');
-  background-position:left top,left top,left top;
-  background-size:100% 100%,100% 100%,auto 100vh;
-  background-repeat:no-repeat;background-attachment:fixed;
- }
-}
+
+/* Fill the viewport with the photograph at every screen size. */
+body,body.home-background,body.module-hub-background,body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),body.home-background:has(.welcome-selection){background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:fixed}
