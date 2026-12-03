@@ -5,6 +5,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, quote
+from appeals import AppealsMixin, initialize_appeals, error_review
 from messaging import MessagingMixin, initialize_messaging, start_mail_worker
 from accounts import AccountMixin, initialize_accounts, privileged_surname
 from testbanks import initialize_test_banks, active_bank, parse_docx, select_questions, remove_bank, discard_attempt, configure_department_bank, question_count
@@ -170,6 +171,8 @@ def initialize():
         if os.environ.get('DATABASE_URL'):c.execute('ALTER TABLE uploaded_test_banks ENABLE ROW LEVEL SECURITY')
         initialize_accounts(c)
         initialize_messaging(c)
+        initialize_appeals(c)
+        if os.environ.get('DATABASE_URL'):c.execute('ALTER TABLE test_appeals ENABLE ROW LEVEL SECURITY')
 
 def expire(c):
     c.execute('UPDATE attempts SET finished=deadline,timed_out=1 WHERE finished IS NULL AND deadline IS NOT NULL AND deadline<=?',(int(time.time()),))
@@ -273,7 +276,7 @@ def analytics(rows):
     return dict(pass_percent=PASS_PERCENT, overall=aggregate(rows),
         services=[dict(id=p, name=name, **aggregate([a for a in rows if a['position']==p])) for p,name in SERVICES.items()])
 
-class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
+class Handler(AppealsMixin, MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
     def account_db(self):return db()
     def account_attempt(self,a):
         return dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=test_module_name(a['attraction']),started=a['started'],finished=a['finished'],**timing(a),**(summary(a) if a['finished'] else {}))
@@ -351,6 +354,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             with db() as c:expire(c)
         if self.account_get(path):return
         if self.messaging_get(path):return
+        if path=='/api/admin/test-appeals' and self.appeals_get(path):return
         if path=='/api/learning-leaderboard':
             session=self.require()
             if json.loads(session['profile']).get('guest'):return self.send(dict(rows=[],departments=[]))
@@ -504,6 +508,10 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
         result=dict(id=a['id'],employee=a['employee'],attraction=a['attraction'],attraction_name=test_module_name(a['attraction']),version=a['version'],finished=bool(a['finished']),answered=len(answers),total=len(qs),**timing(a))
         if a['finished']:
             result.update(summary(a))
+            result['errors']=error_review(a)
+            with db() as c:
+                rows=c.execute('SELECT question_id,id,status,reply FROM test_appeals WHERE attempt_id=? AND user_id=?',(a['id'],a['user_id'])).fetchall()
+            result['appeals']={r['question_id']:dict(id=r['id'],status=r['status'],reply=r['reply']) for r in rows}
         else:
             result['question']=public_question(qs[len(answers)])
             result['question']['test_source']=qs[len(answers)].get('section') or test_module_name(a['attraction'])
@@ -530,6 +538,7 @@ class Handler(MessagingMixin, AccountMixin, BaseHTTPRequestHandler):
             with db() as c:expire(c)
         if self.account_post(path,p):return
         if self.messaging_post(path,p):return
+        if path in ('/api/test-appeals','/api/admin/test-appeals/reply') and self.appeals_post(path,p):return
         s=self.require(mutation=True)
         if path=='/api/admin/test-banks/upload':
             session=self.require_document_admin(mutation=True)
@@ -698,6 +707,7 @@ if __name__=='__main__':
     initialize()
     start_mail_worker(db)
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8000'))),Handler).serve_forever()
+
 
 
 

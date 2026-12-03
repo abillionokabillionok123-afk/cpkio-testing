@@ -121,6 +121,7 @@ function result(){
   app.append(el('p',`Время прохождения: ${duration(attempt.duration)}`,'muted'));
   const stats=el('div',undefined,'stats');for(const [value,label]of [[`${attempt.correct}/${attempt.evaluated}`,'правильных среди оценённых'],[attempt.pending,'ответов на проверке'],[`${attempt.percent??0}%`,'результат по оценённым вопросам']]){const item=el('div',undefined,'stat');item.append(el('b',value),el('span',label));stats.append(item);}app.append(stats,el('p',attempt.pending?'Это предварительный результат. Ситуационные ответы ожидают проверки руководителем.':'Все ответы оценены.','muted'));
  }
+ appendErrorReview();
  const card=el('section',undefined,'card');card.append(button('Обновить результат',async()=>{attempt=await api('/api/account/attempt/'+attempt.id);result();},'quiet'),button(isQuestionBankTest(attempt.attraction)?'Пройти тест повторно':'Новая попытка',async()=>{if(isQuestionBankTest(attempt.attraction)){auth=await api('/api/account/test-position',{position:attempt.position});await questionnaireForm(attempt.attraction);}else chooseModule();},'quiet'));app.append(card);}
 function formatDate(n){return n?new Date(n*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';}
 function analyticsCharts(data,selected,services){
@@ -405,3 +406,39 @@ action(async()=>{modules=await api('/api/modules');auth=await api('/api/me');awa
 
 
 
+
+
+function appendErrorReview(){
+ const errors=attempt.errors||[],section=el('section',undefined,'card error-review');
+ section.append(el('h2','Разбор ошибок'));
+ if(!errors.length){section.append(el('p',attempt.pending?'Ошибок в проверенных ответах нет. Ситуационные ответы ещё проверяются руководителем.':'Ошибок нет. Все ответы верны.'));app.append(section);return;}
+ section.append(el('p','Неправильные и неотправленные ответы. Если вы не согласны с эталоном, нажмите «Оспорить» и объясните причину.','muted'));
+ for(const q of errors){
+  const item=el('article',undefined,'error-review-item');item.append(el('h3',q.number+'. '+q.question));
+  if(q.image){const img=el('img');img.src=q.image;img.alt='Иллюстрация к вопросу';img.style.maxWidth='100%';img.style.maxHeight='300px';item.append(img);}
+  item.append(el('p','Ваш ответ: '+q.employee_answer,'review-wrong'),el('p','Правильный ответ / критерии: '+q.correct_answer,'review-correct'));
+  if(q.source)item.append(el('p','Источник: '+q.source,'fine'));
+  if(q.review_note)item.append(el('p','Комментарий руководителя: '+q.review_note));
+  const appeal=attempt.appeals?.[q.id];
+  if(appeal){item.append(el('p',appeal.status==='reviewed'?'Обращение рассмотрено':'Оспаривание отправлено руководителю','account-notice'));if(appeal.reply)item.append(el('p','Ответ руководителя: '+appeal.reply));}
+  else{
+   const form=el('form');form.hidden=true;const label=el('label','Почему вы не согласны?'),text=el('textarea');text.id='appeal-'+q.number;label.htmlFor=text.id;text.required=true;text.maxLength=3000;text.rows=3;
+   const submit=el('button','Отправить на рассмотрение');submit.type='submit';form.append(label,text,submit,button('Отмена',()=>{form.hidden=true;},'quiet'));
+   const aid=attempt.id;
+   form.onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/test-appeals',{attempt:aid,question:q.id,reason:text.value});attempt=await api('/api/account/attempt/'+aid);result();},submit);};
+   item.append(button('Оспорить',()=>{form.hidden=!form.hidden;if(!form.hidden)text.focus();},'quiet'),form);
+  }
+  section.append(item);
+ }
+ app.append(section);
+}
+async function managerTestAppeals(){
+ const rows=await api('/api/admin/test-appeals');title('Оспаривания ответов','Обращения сотрудников после завершения тестирования');app.append(button('← Кабинет руководителя',managerCabinet,'quiet'));
+ if(!rows.length)app.append(el('p','Обращений пока нет.','card'));
+ for(const a of rows){
+  const card=el('article',undefined,'card error-review');card.append(el('h2',a.employee),el('p',formatDate(a.created)+' · '+(a.status==='pending'?'Ожидает рассмотрения':'Рассмотрено'),'fine'),el('h3',a.question),el('p','Ответ сотрудника: '+a.employee_answer,'review-wrong'),el('p','Эталон: '+a.correct_answer,'review-correct'),el('p','Обоснование сотрудника: '+a.reason,'answer-text'));
+  card.append(button('Открыть попытку',()=>review(a.attempt_id),'quiet'));
+  if(a.reply)card.append(el('p','Ответ руководителя: '+a.reply));
+  const form=el('form'),label=el('label','Ответ сотруднику'),text=el('textarea');text.id='reply-'+a.id;label.htmlFor=text.id;text.required=true;text.maxLength=3000;text.value=a.reply||'';const save=el('button',a.status==='pending'?'Сохранить ответ и завершить рассмотрение':'Обновить ответ');save.type='submit';form.append(label,text,el('p','Ответ сохранится в разборе ошибок сотрудника. Оценка автоматически не меняется.','fine'),save);form.onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/admin/test-appeals/reply',{id:a.id,reply:text.value});await managerTestAppeals();},save);};card.append(form);app.append(card);
+ }
+}

@@ -437,3 +437,12 @@ body>.park-site-signature{display:block!important}
 
 /* Fill the viewport with the photograph at every screen size. */
 body,body.home-background,body.module-hub-background,body:has(.survey-journey),body:has(.survey-identity),body:has(.module-selection),body.home-background:has(.welcome-selection){background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:fixed}
+
+
+/* Completed-test review and appeal forms. */
+.error-review{margin:24px 0;text-align:left;color:#173344}
+.error-review-item{padding:22px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.error-review-item h3{margin-top:0}
+.review-wrong{padding:12px 16px;border-left:4px solid #bc4545;background:#fff0ee;color:#843232;border-radius:8px;white-space:pre-wrap}
+.review-correct{padding:12px 16px;border-left:4px solid #219653;background:#eaf7ed;color:#176139;border-radius:8px;white-space:pre-wrap}
+.error-review form{margin-top:16px}.error-review form button{margin:12px 12px 0 0}

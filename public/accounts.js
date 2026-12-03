@@ -97,7 +97,7 @@ async function managerCabinet(){
  const grid=el('div',undefined,'manager-menu'),left=el('div',undefined,'manager-menu-column'),right=el('div',undefined,'manager-menu-column');
  left.append(button('Мой личный кабинет',personalCabinet),button('Сообщения и уведомления',managerMessages),button('Пользователи и доступ',manageAccounts));
  if(canManageDocuments())right.append(button('Тесты, загруженные для прохождения сотрудниками',manageTestBanks));
- right.append(button('Учебные материалы',()=>{location.href='/#training';}),button('Сведения об обучении',managerDocumentationStudies),button('График тестирования',managerAttestationRegister),button('Результаты тестирования',dashboard));
+ right.append(button('Учебные материалы',()=>{location.href='/#training';}),button('Сведения об обучении',managerDocumentationStudies),button('График тестирования',managerAttestationRegister),button('Результаты тестирования',dashboard),button('Оспаривания ответов',managerTestAppeals));
  grid.append(left,right);app.append(grid);
 }
 async function accountPassword(user,adminReset=false){
@@ -161,3 +161,4 @@ async function manageTestBanks(){
   form.onsubmit=e=>{e.preventDefault();action(async()=>{const chosen=file.files[0];if(!chosen||!chosen.size||chosen.size>20*1024*1024)throw Error('Выберите файл DOCX до 20 МБ');const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать файл'));reader.readAsDataURL(chosen);});const result=await api('/api/admin/test-banks/upload',{department,name:name.value,filename:chosen.name,data:encoded});await manageTestBanks();const target=app.querySelectorAll('.service-test-group')[groups.findIndex(g=>g[0]===department)];if(target)target.open=true;accountNotice(app,'Тест заменён. В банке: '+result.questions+' вопросов; в одной попытке: '+result.ticket_count+'.');},submit);};body.append(form);list.append(section);
  }app.append(list);
 }
+
