@@ -59,10 +59,10 @@ class TechnicalTickets(unittest.TestCase):
   self.assertEqual(question_count(configured),70)
   self.check_ticket(configured,70,'ЭЛЕКТРОБЕЗОПАСНОСТ')
  def test_other_roles_unchanged(self):
-  self.assertEqual(question_count(app.CASHIER),20)
+  self.assertEqual(question_count(app.CASHIER),40)
   self.assertEqual(question_count(app.OPERATOR_BANKS['primary']),42)
   self.assertEqual(question_count(app.OPERATOR_BANKS['secondary']),23)
-  self.check_ticket(app.CASHIER,20)
+  self.check_ticket(app.CASHIER,40)
   self.check_ticket(app.OPERATOR_BANKS['primary'],42)
   self.check_ticket(app.OPERATOR_BANKS['secondary'],23)
  def modules(self, session=None, loaded=None):
@@ -80,7 +80,7 @@ class TechnicalTickets(unittest.TestCase):
   modules={m['id']:m for m in self.modules()}
   self.assertEqual((modules['electrician-combined']['questions'],modules['electrician-combined']['ticket_count']), (302,70))
   self.assertEqual((modules['mechanic-combined']['questions'],modules['mechanic-combined']['ticket_count']), (353,70))
-  self.assertEqual(modules['cashier-basics']['ticket_count'],20)
+  self.assertEqual(modules['cashier-basics']['ticket_count'],40)
  def test_uploaded_module_counts(self):
   loaded=dict(id='uploaded-test',name='Test',department='Служба энергетики',bank=app.ELECTRICIAN)
   modules=self.modules({'profile':json.dumps({'dept':'Служба энергетики'})},loaded)
@@ -90,7 +90,7 @@ class TechnicalTickets(unittest.TestCase):
   for position,bank in [('mechanic',app.MECHANIC),('electrician',app.ELECTRICIAN)]:
    self.assertEqual(app.test_duration(bank,position),2700)
    self.assertEqual(bank['test_seconds'],2700)
-  self.assertEqual(app.test_duration(app.CASHIER,'cashier'),1200)
+  self.assertEqual(app.test_duration(app.CASHIER,'cashier'),1800)
   self.assertEqual(app.test_duration(app.OPERATOR_BANKS['primary'],'operator'),1800)
   self.assertEqual(app.test_duration(app.OPERATOR_BANKS['secondary'],'operator'),1200)
  def test_public_technical_timer(self):
@@ -98,7 +98,7 @@ class TechnicalTickets(unittest.TestCase):
   for name in ['mechanic-combined','electrician-combined']:
    self.assertEqual(modules[name]['test_seconds'],2700)
    self.assertEqual(modules[name]['ticket_count'],70)
-  self.assertEqual(modules['cashier-basics']['test_seconds'],1200)
+  self.assertEqual(modules['cashier-basics']['test_seconds'],1800)
  def test_uploaded_technical_timer(self):
   for dept,bank in [('Служба энергетики',app.ELECTRICIAN),('Служба эксплуатации',app.MECHANIC)]:
    loaded=dict(id='uploaded-test',name='Test',department=dept,bank=bank)
@@ -167,6 +167,3 @@ class TechnicalTickets(unittest.TestCase):
 
 if __name__=='__main__':
  unittest.main()
-
-
-

@@ -23,7 +23,7 @@ CASHIER = json.loads((ROOT / 'cashier.json').read_text())
 LAGUNA = json.loads((ROOT / 'laguna.json').read_text())
 CLEANER = json.loads((ROOT / 'cleaner.json').read_text())
 CASHIER_FULL = CASHIER
-CASHIER_FULL['test_seconds']=1200
+CASHIER_FULL['test_seconds']=1800
 MECHANIC = json.loads((ROOT / 'mechanic-combined.json').read_text())
 MECHANIC['test_seconds']=2700
 MECHANIC=configure_department_bank(MECHANIC, 'Служба эксплуатации')
@@ -189,7 +189,7 @@ def digest(token):
 
 def test_duration(bank, position):
     if position in ('mechanic', 'electrician'):return 2700
-    if position=='cashier':return 1200
+    if position=='cashier':return 1800
     return bank.get('test_seconds',1800 if position=='cleaner' else TEST_SECONDS)
 
 def ticket(attraction='seventh-heaven', position='operator', previous_attempts=()):

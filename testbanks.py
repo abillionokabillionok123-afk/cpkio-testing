@@ -10,6 +10,8 @@ TECHNICAL_TICKET_COUNT = 70
 ELECTRICAL_SUPPLEMENT = json.loads((Path(__file__).parent / 'electrical-group3.json').read_text())
 
 def configure_department_bank(bank, department):
+ if department == 'Служба кассиров':
+  return dict(bank, selection=dict(bank.get('selection', {}), count=40), test_seconds=1800)
  if department not in TECHNICAL_DEPARTMENTS:
   return bank
  result = dict(bank, selection=dict(bank.get('selection', {}), count=TECHNICAL_TICKET_COUNT))
@@ -154,4 +156,3 @@ def export_docx(title,bank):
   archive.writestr('_rels/.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
   archive.writestr('word/document.xml',document)
  return output.getvalue()
-
